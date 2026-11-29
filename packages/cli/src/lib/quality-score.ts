@@ -1,3 +1,4 @@
+import type { SourceLanguage } from "@dialectos/types";
 import { calculateSemanticSimilarity } from "./semantic-similarity.js";
 
 export interface QualityScore {
@@ -15,7 +16,8 @@ export function calculateQualityScore(
   protectedTokens: string[],
   glossary: Record<string, string>,
   structureValid: boolean,
-  lexicalCompliance = 1
+  lexicalCompliance = 1,
+  sourceLanguage: SourceLanguage = "en"
 ): QualityScore {
   const tokenChecks = protectedTokens.filter((t) => source.includes(t));
   const tokenHits = tokenChecks.filter((t) => translated.includes(t)).length;
@@ -27,7 +29,7 @@ export function calculateQualityScore(
 
   const structureIntegrity = structureValid ? 1 : 0;
 
-  const semantic = calculateSemanticSimilarity(source, translated);
+  const semantic = calculateSemanticSimilarity(source, translated, { sourceLanguage });
   const semanticSimilarity = semantic.score;
 
   const score = Math.round(

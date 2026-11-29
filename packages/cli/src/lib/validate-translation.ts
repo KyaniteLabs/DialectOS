@@ -12,7 +12,7 @@ import { checkAddressForms } from "./address-form-check.js";
 import type { OutputJudgeResult } from "./output-judge.js";
 
 export function validateTranslation(options: ValidateTranslationOptions): ValidationReport {
-  const { source, translated, dialect, protectedTokens = [], glossary = {}, isMarkdown = false } = options;
+  const { source, translated, dialect, protectedTokens = [], glossary = {}, isMarkdown = false, sourceLanguage = "en" } = options;
 
   // 1. Structure validation (markdown only)
   const structureValidation = isMarkdown
@@ -33,11 +33,12 @@ export function validateTranslation(options: ValidateTranslationOptions): Valida
     protectedTokens,
     glossary,
     structureValidation?.valid ?? true,
-    lexicalCompliance.score
+    lexicalCompliance.score,
+    sourceLanguage
   );
 
   // 5. Semantic backstop
-  const semanticCheck = combinedSemanticCheck(source, translated);
+  const semanticCheck = combinedSemanticCheck(source, translated, { sourceLanguage });
 
   // 6. Output judge
   const judge: OutputJudgeResult = judgeTranslationOutput(
@@ -103,6 +104,7 @@ export function validateTranslation(options: ValidateTranslationOptions): Valida
   return {
     valid: blockingIssues.length === 0,
     dialect,
+    sourceLanguage,
     qualityScore,
     semanticCheck: {
       finalScore: semanticCheck.finalScore,

@@ -31,6 +31,7 @@ Use DialectOS when an agent needs regional Spanish localization that preserves s
    - locale JSON: `dialectos i18n detect-missing <base> <target>` then `dialectos i18n translate-keys <base> <target> --dialect <d>`.
 4. Apply QA:
    - validate semantic correctness (`dialectos validate --source ... --translated ... --dialect <d>`, `--strict` exits nonzero on any issue),
+   - for a same-language rewrite of a Spanish file (gender-neutral wording, a dialect variant), validate with `dialectos validate --locale <out> --locale-base <base> --dialect <d>`: the base file's language is inferred, and a key left identical to its base is valid (`--source-lang es` states it; `--source-lang en` keeps the English-source checks),
    - check placeholder and key preservation,
    - enforce glossary terms (`--glossary-file`, `--glossary-mode strict`),
    - check formal/informal register (`dialectos i18n check-formality`),
@@ -45,6 +46,7 @@ dialectos translate-readme README.md --dialect es-AR --output README.ar.md
 dialectos translate-api-docs api.md --dialect es-CO --output api.co.md
 dialectos validate --source "Click the button" --translated "Haz clic en el boton" --dialect es-MX
 dialectos validate --source-file en.json --translated-file es-MX.json --dialect es-MX --format json
+dialectos validate --locale es.json --locale-base es.base.json --dialect es-MX  # same-language rewrite: unchanged keys are valid
 dialectos i18n detect-missing ./locales/en.json ./locales/es.json
 dialectos dialects list
 ```

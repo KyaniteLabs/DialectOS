@@ -178,10 +178,41 @@ const COMMON_GENDERED_WORDS: Record<
 };
 
 /**
+ * Interpolation tokens that must survive every strategy byte-identical: the
+ * same set the validator checks (output-judge.ts extractPlaceholders) and the
+ * MCP handler masks (packages/mcp/src/tools/i18n.ts). Longer brace forms come
+ * first so `{{name}}` is not matched as a bare `{name}`.
+ */
+const PLACEHOLDER_PATTERN = /\{\{[A-Za-z0-9_.-]+\}\}|%\{[A-Za-z0-9_]+\}|\{[A-Za-z0-9_]+\}|:[A-Za-z][A-Za-z0-9_]*/g;
+const PLACEHOLDER_SENTINEL = /\uE000(\d+)\uE001/g;
+
+/**
+ * Swap every interpolation token for a private-use sentinel before the
+ * whole-word regexes run, and put the original bytes back afterwards.
+ *
+ * `{` counts as a word boundary, so an unmasked run treats `{usuarios}` as the
+ * word "usuarios" and rewrites it. The sentinel's private-use characters are
+ * not word characters either, which keeps the `\b` anchors around a token
+ * exactly where they were.
+ */
+function maskPlaceholders(value: string): { masked: string; restore: (text: string) => string } {
+  const tokens: string[] = [];
+  const masked = value.replace(PLACEHOLDER_PATTERN, (token) => {
+    tokens.push(token);
+    return `\uE000${tokens.length - 1}\uE001`;
+  });
+  return {
+    masked,
+    restore: (text: string) => text.replace(PLACEHOLDER_SENTINEL, (_match, index: string) => tokens[Number(index)] ?? _match),
+  };
+}
+
+/**
  * Apply gender-neutral transformation to a single value
  */
 function applyGenderNeutral(value: string, strategy: GenderNeutralStrategy): string {
-  let result = value;
+  const { masked, restore } = maskPlaceholders(value);
+  let result = masked;
 
   // Apply common word replacements (most specific first)
   const patterns = COMMON_GENDERED_WORDS[strategy];
@@ -189,7 +220,7 @@ function applyGenderNeutral(value: string, strategy: GenderNeutralStrategy): str
     result = result.replace(pattern.from, pattern.to);
   }
 
-  return result;
+  return restore(result);
 }
 
 /**
