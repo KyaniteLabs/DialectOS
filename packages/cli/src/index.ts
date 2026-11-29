@@ -34,6 +34,7 @@ import type { SpanishDialect, ProviderName } from "@dialectos/types";
 import { parse, format } from "node:path";
 import { resolvePolicy, type PolicyProfile } from "./lib/translation-policy.js";
 import { assertKnownDialect } from "./lib/assert-known-dialect.js";
+import { parseSourceLanguage } from "./lib/source-language.js";
 
 const packageJson = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf-8")
@@ -104,6 +105,10 @@ program
   .option("--strict", "Exit 1 on any issue (not just blocking)", false)
   .option("--locale <path>", "Validate an i18n locale JSON file")
   .option("--locale-base <path>", "Base locale file for source text (used with --locale)")
+  .option(
+    "--source-lang <lang>",
+    "Language of the source text: en (English, the default checks) or es (Spanish: a same-language adaptation, where an unchanged value is valid). Inferred from the source when omitted"
+  )
   .action(async (translated, cmdOptions) => {
     try {
       const sourceText = cmdOptions.source;
@@ -117,6 +122,7 @@ program
         strict: cmdOptions.strict,
         locale: cmdOptions.locale,
         localeBase: cmdOptions.localeBase,
+        sourceLanguage: parseSourceLanguage(cmdOptions.sourceLang),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

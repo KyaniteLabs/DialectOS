@@ -244,3 +244,82 @@ describe("validateTranslation", () => {
     expect(report.qualityScore.glossaryFidelity).toBe(1);
   });
 });
+
+describe("validateTranslation: same-language adaptation (sourceLanguage: es)", () => {
+  // A gender-neutral or dialect rewrite of an already-Spanish file leaves some
+  // keys byte-identical to their base. That is correct, not an untranslated
+  // copy. Values are the audit row-34 fixture (original-synthetic-input.json).
+  const FIXTURE_VALUES = ["Bienvenidos, todos.", "Aviso para {usuarios}.", "Usuarios y amigos."];
+
+  it.each(FIXTURE_VALUES)("accepts a value identical to its Spanish source: %s", (value) => {
+    const report = validateTranslation({ source: value, translated: value, dialect: "es-MX", sourceLanguage: "es" });
+
+    expect(report.valid).toBe(true);
+    expect(report.blockingIssues).toEqual([]);
+    expect(report.qualityScore.semanticSimilarity).toBe(1);
+    expect(report.semanticCheck).toMatchObject({ passed: true, negationDropped: false });
+    expect(report.sourceLanguage).toBe("es");
+    // The output judge's "unchanged despite English source" rule is keyed on
+    // English evidence in the source, so it must stay silent here too.
+    expect(JSON.stringify(report.outputJudge)).not.toMatch(/unchanged/i);
+  });
+
+  it.each(FIXTURE_VALUES)("still rejects the same value under the default English source: %s", (value) => {
+    const report = validateTranslation({ source: value, translated: value, dialect: "es-MX" });
+
+    expect(report.valid).toBe(false);
+    expect(report.blockingIssues).toEqual(["Semantic quality below threshold: 0%"]);
+    expect(report.sourceLanguage).toBe("en");
+  });
+
+  it("still fails a dropped negation", () => {
+    const report = validateTranslation({
+      source: "No compartir.",
+      translated: "Compartir.",
+      dialect: "es-MX",
+      sourceLanguage: "es",
+    });
+
+    expect(report.valid).toBe(false);
+    expect(report.blockingIssues).toContain("Negation was dropped in translation");
+  });
+
+  it("still fails a dropped negation that only the Spanish negator list knows", () => {
+    // "sin" is a Spanish negator and not an English one: an EN→ES check cannot
+    // see it, a same-language check must.
+    const report = validateTranslation({
+      source: "Sin límites.",
+      translated: "Con límites.",
+      dialect: "es-MX",
+      sourceLanguage: "es",
+    });
+
+    expect(report.valid).toBe(false);
+    expect(report.blockingIssues).toContain("Negation was dropped in translation");
+  });
+
+  it("still fails a lost placeholder", () => {
+    const report = validateTranslation({
+      source: "Aviso para {usuarios}.",
+      translated: "Aviso para {usuaries}.",
+      dialect: "es-MX",
+      sourceLanguage: "es",
+    });
+
+    expect(report.valid).toBe(false);
+    expect(report.blockingIssues).toContain("Placeholder was not preserved: {usuarios}");
+  });
+
+  it("does not treat a near-copy as identical", () => {
+    // Only a byte-identical value (after trimming) is exempt. A value that
+    // merely starts like its source goes through the normal scorer.
+    const report = validateTranslation({
+      source: "Aviso para {usuarios}.",
+      translated: "Aviso para {usuarios}. Más texto.",
+      dialect: "es-MX",
+      sourceLanguage: "es",
+    });
+
+    expect(report.qualityScore.semanticSimilarity).toBeLessThan(1);
+  });
+});

@@ -54,8 +54,12 @@ dialectos i18n manage-variants ./locales/es-ES.json --variant es-MX
 # Check formality consistency
 dialectos i18n check-formality ./locales/es.json --register formal
 
-# Apply gender-neutral language
+# Apply gender-neutral language (interpolation tokens such as {usuarios} stay as written)
 dialectos i18n apply-gender-neutral ./locales/es.json --strategy latine
+
+# Validate a locale file against its base. A Spanish base is checked as a
+# same-language rewrite, so a key identical to its base is valid.
+dialectos validate --locale ./locales/es.json --locale-base ./locales/es.base.json --dialect es-MX
 ```
 
 ### Dialects

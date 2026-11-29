@@ -1,11 +1,12 @@
 import { promises as fs } from "node:fs";
 import { validateFilePath } from "@dialectos/security";
-import type { SpanishDialect, ValidationReport } from "@dialectos/types";
+import type { SpanishDialect, SourceLanguage, ValidationReport } from "@dialectos/types";
 import { validateTranslation } from "../lib/validate-translation.js";
 import { loadGlossary } from "../lib/glossary-enforcement.js";
 import { loadProtectedTokens } from "../lib/token-protection.js";
 import { writeOutput } from "../lib/output.js";
 import { assertKnownDialect } from "../lib/assert-known-dialect.js";
+import { detectSourceLanguage } from "../lib/source-language.js";
 
 export interface ValidateOptions {
   sourceFile?: string;
@@ -17,12 +18,22 @@ export interface ValidateOptions {
   strict: boolean;
   locale?: string;
   localeBase?: string;
+  /**
+   * Language of the source text. `undefined` (the default) infers it: an
+   * English source keeps the EN→ES checks, a Spanish source is read as a
+   * same-language adaptation where an unchanged value is valid.
+   */
+  sourceLanguage?: SourceLanguage;
 }
 
 async function readFileContent(path: string): Promise<string> {
   const validatedPath = validateFilePath(path);
   return fs.readFile(validatedPath, "utf-8");
 }
+
+/** Printed whenever the source was read as Spanish, so a PASS is never mistaken for the EN→ES verdict. */
+const SAME_LANGUAGE_NOTE =
+  "Source language: es (same-language adaptation: a value identical to its base is valid)";
 
 export function formatTextReport(report: ValidationReport): string {
   const lines: string[] = [];
@@ -45,6 +56,9 @@ export function formatTextReport(report: ValidationReport): string {
   lines.push(`Semantic check: ${report.semanticCheck.passed ? "pass" : "fail"} (score: ${(report.semanticCheck.finalScore * 100).toFixed(0)}%)`);
   if (report.semanticCheck.negationDropped) {
     lines.push("  WARNING: Negation was dropped in translation");
+  }
+  if (report.sourceLanguage === "es") {
+    lines.push(SAME_LANGUAGE_NOTE);
   }
 
   if (report.structureValidation) {
@@ -112,6 +126,7 @@ export async function executeValidate(
   // Detect markdown
   const isMarkdown = options.sourceFile?.endsWith(".md") || options.translatedFile?.endsWith(".md") || false;
 
+  const sourceLanguage = options.sourceLanguage ?? detectSourceLanguage(source);
   const report = validateTranslation({
     source,
     translated,
@@ -119,6 +134,7 @@ export async function executeValidate(
     protectedTokens,
     glossary: glossary?.mappings || {},
     isMarkdown,
+    sourceLanguage,
   });
 
   if (format === "json") {
@@ -152,6 +168,13 @@ async function executeLocaleValidation(
   const baseContent = localeBase ? await readFileContent(localeBase) : "";
   const baseData = baseContent ? JSON.parse(baseContent) as Record<string, string> : {} as Record<string, string>;
 
+  // The base file's values are the source text. Read them as Spanish when that
+  // is what they are: a gender-neutral or dialect rewrite legitimately leaves
+  // keys identical to their base. Without a base file the source is the key
+  // name, an English identifier, so the EN→ES checks apply unless stated.
+  const sourceLanguage = options.sourceLanguage
+    ?? (localeBase ? detectSourceLanguage(Object.values(baseData).join("\n")) : "en");
+
   const reports: Array<{ key: string; report: ValidationReport }> = [];
   let anyBlocking = false;
 
@@ -164,6 +187,7 @@ async function executeLocaleValidation(
       protectedTokens,
       glossary: glossaryMappings,
       isMarkdown: false,
+      sourceLanguage,
     });
     reports.push({ key, report });
     const failsKey = strict
@@ -178,6 +202,9 @@ async function executeLocaleValidation(
     const total = reports.length;
     const passed = reports.filter((r) => r.report.valid).length;
     const lines = [`Locale validation: ${passed}/${total} keys passed for ${dialect}`];
+    if (sourceLanguage === "es") {
+      lines.push(SAME_LANGUAGE_NOTE);
+    }
     for (const { key, report } of reports) {
       if (!report.valid) {
         lines.push(`  [FAIL] ${key}:`);

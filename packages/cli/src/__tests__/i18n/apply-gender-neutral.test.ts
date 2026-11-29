@@ -374,6 +374,40 @@ describe("i18n apply-gender-neutral command", () => {
     });
   });
 
+  describe("interpolation tokens", () => {
+    // `{` is a word boundary, so an unmasked run rewrites `{usuarios}` as the
+    // word "usuarios". Every token form the validator checks must survive.
+    const forms: I18nEntry[] = [
+      { key: "single", value: "Aviso para {usuarios}." },
+      { key: "percent", value: "%{count} usuarios" },
+      { key: "mustache", value: "Hola {{nombre}}, todos" },
+      { key: "ruby", value: "Aviso:usuarios" },
+      { key: "glued", value: "amigos{nombre}amigos" },
+    ];
+    const strategies = ["latine", "elles", "x", "descriptive"] as const;
+
+    it.each(strategies)("keeps every token form byte-identical under %s", async (strategy) => {
+      mockReadLocaleFile.mockReturnValue(forms);
+      mockWriteLocaleFile.mockImplementation(() => {});
+
+      const result = await executeApplyGenderNeutral({ locale: "/path/to/es.json", strategy });
+
+      const written = Object.fromEntries(
+        (mockWriteLocaleFile.mock.calls[0][1] as I18nEntry[]).map((entry) => [entry.key, entry.value])
+      );
+      expect(written.single).toBe("Aviso para {usuarios}.");
+      expect(written.percent).toContain("%{count}");
+      expect(written.mustache).toContain("{{nombre}}");
+      // `:name` has no closing delimiter, so the whole value must survive.
+      expect(written.ruby).toBe("Aviso:usuarios");
+      expect(written.glued).toContain("{nombre}");
+      // Masking a token must not silence the words around it.
+      expect(written.mustache).not.toBe("Hola {{nombre}}, todos");
+      expect(written.glued).not.toBe("amigos{nombre}amigos");
+      expect(result.changes.filter((change) => change.startsWith("single:") || change.startsWith("ruby:"))).toEqual([]);
+    });
+  });
+
   describe("error handling", () => {
     it("should propagate errors from readLocaleFile", async () => {
       mockReadLocaleFile.mockImplementation(() => {

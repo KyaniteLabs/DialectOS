@@ -3,6 +3,11 @@ import type { SpanishDialect } from "./index.js";
 export interface ValidationReport {
   valid: boolean;
   dialect: SpanishDialect;
+  /**
+   * Language the source was read as (see SourceLanguage). `es` means a
+   * same-language adaptation was checked, where an unchanged value is correct.
+   */
+  sourceLanguage?: SourceLanguage;
   qualityScore: {
     score: number;
     tokenIntegrity: number;
@@ -63,6 +68,17 @@ export interface ValidationReport {
   timestamp: string;
 }
 
+/**
+ * Language of the source text a translation is checked against.
+ *
+ * - `en` (default): English translated into Spanish. A value identical to its
+ *   source is the common "model returned the source unchanged" failure.
+ * - `es`: a same-language adaptation of Spanish (gender-neutral rewording,
+ *   dialect variant). A key left identical to its base is correct there, and
+ *   the identical-text penalty does not apply.
+ */
+export type SourceLanguage = "en" | "es";
+
 export interface ValidateTranslationOptions {
   source: string;
   translated: string;
@@ -70,4 +86,6 @@ export interface ValidateTranslationOptions {
   protectedTokens?: string[];
   glossary?: Record<string, string>;
   isMarkdown?: boolean;
+  /** Defaults to `en`: the source is English and the output must be Spanish. */
+  sourceLanguage?: SourceLanguage;
 }

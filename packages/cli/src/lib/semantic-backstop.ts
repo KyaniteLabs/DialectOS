@@ -12,6 +12,7 @@
  */
 
 import { countNegators } from "@dialectos/types";
+import type { SourceLanguage } from "@dialectos/types";
 
 import { calculateSemanticSimilarity } from "./semantic-similarity.js";
 
@@ -172,19 +173,23 @@ function computeStructuralParity(source: string, translated: string): number {
  * @param source — original source text
  * @param translated — translated output
  * @param heuristicScore — the primary heuristic score (should be 0.35–0.6)
+ * @param sourceLanguage — language of the source; decides which negator list and
+ * stop words read the source (default `en`, an English source)
  * @returns BackstopResult with adequacy judgment
  */
 export function runSemanticBackstop(
   source: string,
   translated: string,
-  heuristicScore: number
+  heuristicScore: number,
+  sourceLanguage: SourceLanguage = "en"
 ): BackstopResult {
   // Guard against null/undefined inputs
   const safeSource = source ?? "";
   const safeTranslated = translated ?? "";
 
-  // Negation preservation: compare negation counts
-  const sourceNegations = countNegators(safeSource, "en");
+  // Negation preservation: compare negation counts. Each side is read with its
+  // own language's negators, so a same-language check sees "sin" or "nunca".
+  const sourceNegations = countNegators(safeSource, sourceLanguage);
   const translatedNegations = countNegators(safeTranslated, "es");
   // If source has negations, translated should too. Allow for some variation.
   let negationPreservation: number;
@@ -200,7 +205,7 @@ export function runSemanticBackstop(
   }
 
   // Keyword overlap on content words
-  const sourceWords = extractContentWords(safeSource, "en");
+  const sourceWords = extractContentWords(safeSource, sourceLanguage);
   const translatedWords = extractContentWords(safeTranslated, "es");
   const keywordOverlap = computeKeywordOverlap(sourceWords, translatedWords);
 
@@ -255,16 +260,24 @@ export interface CombinedSemanticCheckResult {
   error?: string;
 }
 
+/** How to read the source text. See SourceLanguage in @dialectos/types. */
+export interface SemanticCheckOptions {
+  /** `es` for a same-language adaptation of Spanish; defaults to `en`. */
+  sourceLanguage?: SourceLanguage;
+}
+
 export function combinedSemanticCheck(
   source: string,
-  translated: string
+  translated: string,
+  options: SemanticCheckOptions = {}
 ): CombinedSemanticCheckResult {
   const safeSource = source ?? "";
   const safeTranslated = translated ?? "";
+  const { sourceLanguage = "en" } = options;
 
   let primary: { score: number };
   try {
-    primary = calculateSemanticSimilarity(safeSource, safeTranslated);
+    primary = calculateSemanticSimilarity(safeSource, safeTranslated, { sourceLanguage });
   } catch (e) {
     // Primary scorer failed — surface the error so the orchestrator can report it
     return {
@@ -276,13 +289,13 @@ export function combinedSemanticCheck(
   }
 
   // Mandatory negation check: source has negation but translation doesn't = fail
-  const sourceNegations = countNegators(safeSource, "en");
+  const sourceNegations = countNegators(safeSource, sourceLanguage);
   const translatedNegations = countNegators(safeTranslated, "es");
   const negationDropped = sourceNegations > 0 && translatedNegations === 0;
 
   if (negationDropped) {
     // Run backstop anyway to get detailed diagnostics
-    const backstop = runSemanticBackstop(safeSource, safeTranslated, primary.score);
+    const backstop = runSemanticBackstop(safeSource, safeTranslated, primary.score, sourceLanguage);
     return {
       finalScore: 0.1,
       primaryScore: primary.score,
@@ -301,7 +314,7 @@ export function combinedSemanticCheck(
     };
   }
 
-  const backstop = runSemanticBackstop(safeSource, safeTranslated, primary.score);
+  const backstop = runSemanticBackstop(safeSource, safeTranslated, primary.score, sourceLanguage);
   const finalScore = backstop.adequate
     ? Math.max(primary.score, 0.45) // Boost to passing if backstop confirms
     : primary.score;

@@ -5,6 +5,7 @@
  * as a proxy for true semantic similarity. Catches obvious drift without
  * requiring external embedding services.
  */
+import type { SourceLanguage } from "@dialectos/types";
 
 export interface SemanticScore {
   /** Overall semantic score (0-1) */
@@ -151,6 +152,16 @@ function calculateCrossLingualPresence(source: string, translated: string): numb
   return Math.min(score, 1);
 }
 
+/** How to read the source text. See SourceLanguage in @dialectos/types. */
+export interface SemanticSimilarityOptions {
+  /**
+   * `es` means a same-language adaptation of Spanish (gender-neutral rewording,
+   * a dialect variant): a value identical to its source is correct. Defaults to
+   * `en`, where an identical value is an untranslated copy.
+   */
+  sourceLanguage?: SourceLanguage;
+}
+
 /**
  * Calculate semantic similarity between source and translated text.
  *
@@ -164,14 +175,27 @@ function calculateCrossLingualPresence(source: string, translated: string): numb
  */
 export function calculateSemanticSimilarity(
   source: string,
-  translated: string
+  translated: string,
+  options: SemanticSimilarityOptions = {}
 ): SemanticScore {
   const safeSource = (source ?? "").normalize("NFC");
   const safeTranslated = (translated ?? "").normalize("NFC");
   const crossLingualPresence = calculateCrossLingualPresence(safeSource, safeTranslated);
 
-  // If source and target are identical (common LLM failure), nuke the score.
   if (crossLingualPresence === 0) {
+    // Same-language adaptation: an unchanged value is the correct output, not
+    // the copy-paste failure below. Same notion of "unchanged" as
+    // calculateCrossLingualPresence (trimmed, case-insensitive); an empty
+    // value is never "unchanged", it is missing.
+    if (
+      options.sourceLanguage === "es" &&
+      safeSource.trim().length > 0 &&
+      safeSource.trim().toLowerCase() === safeTranslated.trim().toLowerCase()
+    ) {
+      return { score: 1, wordOverlap: 1, lengthRatio: 1, entityPreservation: 1 };
+    }
+
+    // If source and target are identical (common LLM failure), nuke the score.
     return {
       score: 0,
       wordOverlap: 0,

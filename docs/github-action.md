@@ -35,7 +35,7 @@ jobs:
 | `source-dir` | No | `.` | Directory containing translation files |
 | `target-patterns` | No | `""` | Comma-separated globs (`**`, `*`, `?`) for translated files. A pattern without `/` matches file names at any depth; one with `/` matches paths relative to `source-dir`. If explicit patterns match nothing, the Action fails |
 | `allow-empty` | No | `false` | Pass instead of failing when `target-patterns` match no files |
-| `locale-base` | No | `""` | Source-language locale JSON (e.g. `locales/en.json`). It supplies the source text for each key, so dropped placeholders are caught |
+| `locale-base` | No | `""` | Source-language locale JSON (e.g. `locales/en.json`). It supplies the source text for each key, so dropped placeholders are caught. An English base is checked as EN→ES; a Spanish base is checked as a same-language rewrite, where a key identical to its base is valid |
 | `glossary-file` | No | `""` | Path to JSON glossary for terminology checks |
 | `fail-on-blocking` | No | `true` | Fail on blocking issues vs. any issue |
 | `format` | No | `text` | Output format: text or json |

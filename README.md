@@ -235,6 +235,12 @@ dialectos validate --source "Click the button" --translated "Haz clic en el bot√
 # Validate translation files
 dialectos validate --source-file en.json --translated-file es-MX.json --dialect es-MX --format json
 
+# Validate a Spanish locale file against its base after a same-language rewrite
+# (gender-neutral wording, a dialect variant). Keys left identical to the base are valid.
+cp locales/es.json locales/es.base.json
+dialectos i18n apply-gender-neutral locales/es.json --strategy latine
+dialectos validate --locale locales/es.json --locale-base locales/es.base.json --dialect es-MX
+
 # View translation corpus statistics
 dialectos corpus stats
 
