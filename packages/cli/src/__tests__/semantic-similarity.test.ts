@@ -21,6 +21,32 @@ describe("semantic similarity", () => {
     expect(result.lengthRatio).toBe(0);
   });
 
+  it("scores an identical value as perfect for a same-language adaptation", () => {
+    const result = calculateSemanticSimilarity("Aviso para {usuarios}.", "Aviso para {usuarios}.", {
+      sourceLanguage: "es",
+    });
+    expect(result).toEqual({ score: 1, wordOverlap: 1, lengthRatio: 1, entityPreservation: 1 });
+  });
+
+  it("keeps the identical-text penalty for an English source by default", () => {
+    const text = "Aviso para {usuarios}.";
+    expect(calculateSemanticSimilarity(text, text).score).toBe(0);
+    expect(calculateSemanticSimilarity(text, text, { sourceLanguage: "en" }).score).toBe(0);
+  });
+
+  it("leaves non-identical pairs untouched by the source language", () => {
+    const source = "Bienvenidos, todos.";
+    const translated = "Bienvenides, todes.";
+    expect(calculateSemanticSimilarity(source, translated, { sourceLanguage: "es" })).toEqual(
+      calculateSemanticSimilarity(source, translated)
+    );
+  });
+
+  it("still scores an empty value 0 for a same-language adaptation", () => {
+    expect(calculateSemanticSimilarity("Aviso para {usuarios}.", "   ", { sourceLanguage: "es" }).score).toBe(0);
+    expect(calculateSemanticSimilarity("", "", { sourceLanguage: "es" }).score).toBe(0);
+  });
+
   it("should detect empty translation as drift", () => {
     const result = calculateSemanticSimilarity(
       "The quick brown fox jumps",

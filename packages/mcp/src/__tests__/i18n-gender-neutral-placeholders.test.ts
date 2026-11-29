@@ -25,11 +25,13 @@
  *   - verification.json `first_results`: the recorded defective outputs, used
  *     here as a control that the validator still detects the defect.
  *
- * The validator's exit code is deliberately not asserted. Once the token is
- * preserved, `binding` equals its source, and the validator scores an unchanged
- * entry 0% (packages/cli/src/lib/semantic-similarity.ts) and exits 1 for that
- * reason alone. That heuristic predates this defect; the contract is the absence
- * of the placeholder issue.
+ * The validator's exit code is asserted. Until the same-language fix, once the
+ * token was preserved `binding` equalled its source and the validator scored an
+ * unchanged entry 0% (packages/cli/src/lib/semantic-similarity.ts, the EN→ES
+ * copy-paste rule) and exited 1 for that reason alone. `dialectos validate
+ * --locale --locale-base` now reads a Spanish base as a same-language
+ * adaptation (packages/cli/src/lib/source-language.ts), so a correct output is
+ * a clean pass: exit 0, no issue of any kind.
  *
  * Real filesystem, no mocks: the bytes the tool writes are the bytes the CLI
  * reads. The validator runs from packages/cli/dist/cli.js, the binary the audit
@@ -246,16 +248,19 @@ describe("apply_gender_neutral keeps interpolation tokens (audit row 34)", () =>
   });
 
   it.each(cases)(
-    "CLI locale validation reports no placeholder issue for the $strategy output",
+    "CLI locale validation passes the $strategy output: exit 0, no issue",
     async ({ strategy }) => {
       const { dir, original } = auditDir();
       const { path } = await apply(strategy, dir, original);
       const { exitCode, reports } = validateWithCli(path, original);
 
       expect(placeholderIssues(reports), `validator exit ${exitCode}`).toEqual([]);
-      for (const key of TOKEN_FREE_KEYS) {
-        expect(reportFor(reports, key).valid, `${key} passed at audit time and must still pass`).toBe(true);
+      // `binding` is byte-identical to its base: valid under a same-language check.
+      for (const key of Object.keys(readLocale(original))) {
+        expect(reportFor(reports, key).valid, `${key} must pass`).toBe(true);
+        expect(reportFor(reports, key).blockingIssues, `${key} must carry no blocking issue`).toEqual([]);
       }
+      expect(exitCode).toBe(0);
     },
     CLI_TIMEOUT_MS
   );
