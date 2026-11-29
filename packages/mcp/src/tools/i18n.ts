@@ -738,6 +738,33 @@ async function handleCheckFormality(
 }
 
 /**
+ * Interpolation tokens that must survive every strategy byte-identical. Same set
+ * as the CLI validator's placeholder check (packages/cli/src/lib/output-judge.ts
+ * extractPlaceholders): {{name}}, %{name}, {name} and :name. Longer brace forms
+ * are listed first so `{{name}}` is not matched as a bare `{name}`.
+ */
+const PLACEHOLDER_PATTERN =
+  /\{\{[A-Za-z0-9_.-]+\}\}|%\{[A-Za-z0-9_]+\}|\{[A-Za-z0-9_]+\}|:[A-Za-z][A-Za-z0-9_]*/g;
+
+// Private-use sentinels hold a token's place while the strategy runs. They are
+// neither \w nor \p{L}\p{N}_, so `spanishWords` still sees a word boundary on
+// both sides and neighbouring words keep transforming.
+const PLACEHOLDER_SENTINEL = /\uE000(\d+)\uE001/g;
+
+function maskPlaceholders(value: string): { masked: string; restore: (text: string) => string } {
+  const saved: string[] = [];
+  const masked = value.replace(PLACEHOLDER_PATTERN, (token) => {
+    saved.push(token);
+    return `\uE000${saved.length - 1}\uE001`;
+  });
+  return {
+    masked,
+    restore: (text: string) =>
+      text.replace(PLACEHOLDER_SENTINEL, (sentinel, index: string) => saved[Number(index)] ?? sentinel),
+  };
+}
+
+/**
  * Handle apply_gender_neutral tool
  */
 async function handleApplyGenderNeutral(
@@ -784,12 +811,17 @@ async function handleApplyGenderNeutral(
     );
     const changes: string[] = [];
     const adaptedEntries = entries.map((entry) => {
-      const newValue = entry.value.replace(regex, (match: string) => {
-        const target = table[match.toLowerCase()];
-        if (target === undefined || target === match.toLowerCase()) return match;
-        changes.push(`${entry.key}: ${match} -> ${target}`);
-        return matchCase(match, target);
-      });
+      // Interpolation tokens are masked before the strategy runs and restored
+      // verbatim afterwards, so `{usuarios}` is never rewritten to `{usuaries}`.
+      const { masked, restore } = maskPlaceholders(entry.value);
+      const newValue = restore(
+        masked.replace(regex, (match: string) => {
+          const target = table[match.toLowerCase()];
+          if (target === undefined || target === match.toLowerCase()) return match;
+          changes.push(`${entry.key}: ${match} -> ${target}`);
+          return matchCase(match, target);
+        }),
+      );
       return { ...entry, value: newValue };
     });
 
@@ -983,7 +1015,7 @@ export function registerI18nTools(
     {
       title: "Apply gender-neutral locale language",
       description:
-        "Rewrite a JSON locale file using one gender-neutral Spanish strategy. This modifies the locale file in place and returns a count of changed entries; it does not call a translation provider.",
+        "Rewrite a JSON locale file using one gender-neutral Spanish strategy. This modifies the locale file in place and returns a count of changed entries; it does not call a translation provider. Interpolation tokens such as {name}, %{name}, {{name}} and :name are left byte-identical.",
       inputSchema: {
         localePath: z.string().min(1).describe("Path to the JSON locale file to adapt in place."),
         strategy: z.enum(["latine", "elles", "x", "descriptive"]).optional().describe("Gender-neutral strategy. Defaults to latine; options are latine, elles, x, and descriptive."),
