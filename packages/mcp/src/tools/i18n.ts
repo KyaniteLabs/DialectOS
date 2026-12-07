@@ -825,8 +825,13 @@ async function handleApplyGenderNeutral(
       return { ...entry, value: newValue };
     });
 
-    // Write back
-    writeLocaleFile(localePath, adaptedEntries);
+    // Write back only when something changed. writeLocaleFile replaces the
+    // file (new inode, mode reset to 0o644, re-serialized JSON), so an
+    // unchanged rewrite would still be an effect and would break the
+    // idempotentHint this tool advertises.
+    if (changes.length > 0) {
+      writeLocaleFile(localePath, adaptedEntries);
+    }
 
     return {
       content: [
@@ -1015,7 +1020,7 @@ export function registerI18nTools(
     {
       title: "Apply gender-neutral locale language",
       description:
-        "Rewrite a JSON locale file using one gender-neutral Spanish strategy. This modifies the locale file in place and returns a count of changed entries; it does not call a translation provider. Interpolation tokens such as {name}, %{name}, {{name}} and :name are left byte-identical.",
+        "Rewrite a JSON locale file using one gender-neutral Spanish strategy. This modifies the locale file in place and returns a count of changed entries; it does not call a translation provider. A run that changes nothing leaves the file untouched, so repeating a call is safe. Interpolation tokens such as {name}, %{name}, {{name}} and :name are left byte-identical.",
       inputSchema: {
         localePath: z.string().min(1).describe("Path to the JSON locale file to adapt in place."),
         strategy: z.enum(["latine", "elles", "x", "descriptive"]).optional().describe("Gender-neutral strategy. Defaults to latine; options are latine, elles, x, and descriptive."),
