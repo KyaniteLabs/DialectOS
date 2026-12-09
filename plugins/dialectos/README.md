@@ -22,15 +22,10 @@ Version: `0.3.2`
 Verify the release tarball SHA-256 against `v0.3.2/SHA256SUMS.txt` before running it (`dialectos-mcp-0.3.2.tgz` = `0f9933a94cadc00b0e92aa4db2b8e1990924124db4bc73842fdde3d4dc88fc2f`):
 
 ```sh
-curl -fsSLO https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz && echo '0f9933a94cadc00b0e92aa4db2b8e1990924124db4bc73842fdde3d4dc88fc2f  dialectos-mcp-0.3.2.tgz' | sha256sum -c -
-pnpm dlx ./dialectos-mcp-0.3.2.tgz
+curl -fsSLO https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz && echo '0f9933a94cadc00b0e92aa4db2b8e1990924124db4bc73842fdde3d4dc88fc2f  dialectos-mcp-0.3.2.tgz' | sha256sum -c - && pnpm dlx ./dialectos-mcp-0.3.2.tgz
 ```
 
-Direct URL form (used by static client manifests that cannot pre-verify a checksum):
-
-```
-pnpm dlx https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz
-```
+The client manifests (`.mcp.json`, `dialectos.mcp.json`, and `opencode-plugin/index.js`) enforce this pinned SHA-256 before running `pnpm dlx` against the verified local archive in `${XDG_CACHE_HOME:-$HOME/.cache}/dialectos/dialectos-mcp-0.3.2.tgz`. Unchecked direct-URL `pnpm dlx` execution is disabled.
 
 ## Explicit non-actions
 
