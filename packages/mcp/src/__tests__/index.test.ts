@@ -32,6 +32,8 @@ vi.mock("../tools/translator.js", () => ({
 
 vi.mock("@dialectos/providers", () => ({
   createProviderRegistry: vi.fn().mockReturnValue({}),
+  // loadConfig asks for the `dialectos configure` file; this test has none.
+  readDialectosConfig: vi.fn().mockReturnValue(undefined),
 }));
 
 vi.mock("@dialectos/security", () => ({
