@@ -30,6 +30,7 @@ overrides:
   'body-parser@>=2.0.0 <2.4.0': '2.4.0'
   'postcss@>=8.0.0 <=8.5.22': '8.5.23'
   'nanoid@>=3.0.0 <3.3.18': '3.3.18'
+  'parse5@>=7.0.0 <8.1.1': '>=8.1.1' # GHSA-wp8c-jm64-5g84 (DoS through low-surrogate pairing, high), via vitest>jsdom
   'proxy-addr@>=1.1.0 <2.0.8': '2.0.8'
   'source-map-js@>=1.0.0 <1.2.2': '1.2.2'
   'zod@>=4.0.0 <4.6.6': '4.6.6'
