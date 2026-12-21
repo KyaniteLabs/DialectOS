@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { homedir } from "node:os";
@@ -12,6 +12,7 @@ import {
   isLocalEndpoint,
   readDialectosConfig,
   resolveProviderEnv,
+  unsafeLocaleDirReason,
 } from "../config.js";
 import { createProviderRegistry, resetDefaultProviderRegistryForTests } from "../factory.js";
 import * as index from "../index.js";
@@ -287,5 +288,123 @@ describe("isLocalEndpoint", () => {
     ]) {
       expect(isLocalEndpoint(url), url).toBe(false);
     }
+  });
+});
+
+describe("readDialectosConfig: a broken file names its position, never its text", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  const configPath = () => {
+    const dir = mkdtempSync(join(tmpdir(), "dialectos-broken-"));
+    dirs.push(dir);
+    return join(dir, "config.json");
+  };
+
+  it("reports line and column for an unquoted key value, and no byte of the key", () => {
+    const path = configPath();
+    const marker = "PROBEBMARKER123456";
+    writeFileSync(
+      path,
+      '{\n  "model": "glm-4.5-air",\n  "apiUrl": "' + ZAI + '",\n  "apiFormat": "anthropic",\n  "apiKey": ' + marker + ",\n" + '  "localeDir": "/tmp"\n}\n'
+    );
+    let message = "";
+    try {
+      readDialectosConfig({ DIALECTOS_CONFIG: path });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toBe(
+      `Invalid dialectos config at ${path}: not valid JSON at line 5, column 13. Run \`dialectos configure\` to write it again.`
+    );
+    expect(message).not.toContain(marker);
+    expect(message).not.toContain(marker.slice(0, 10));
+    expect(message).not.toContain("apiKey");
+  });
+
+  it.each([
+    ["{broken", "line 1, column 2"],
+    ['{"model": "a" "apiUrl": "b"}', "line 1, column 15"],
+    ['{"model": "a",}', "line 1, column 15"],
+  ])("reports the position for %j", (text, position) => {
+    const path = configPath();
+    writeFileSync(path, text);
+    expect(() => readDialectosConfig({ DIALECTOS_CONFIG: path })).toThrow(
+      `Invalid dialectos config at ${path}: not valid JSON at ${position}. Run \`dialectos configure\` to write it again.`
+    );
+  });
+
+  it("reports a file it cannot read by its error code", () => {
+    if (process.getuid?.() === 0) return; // root reads anything; nothing to refuse
+    const path = configPath();
+    writeFileSync(path, "{}");
+    chmodSync(path, 0o000);
+    let message = "";
+    try {
+      readDialectosConfig({ DIALECTOS_CONFIG: path });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/^Invalid dialectos config at .*: cannot be read \(EACCES\)\. Run `dialectos configure` to write it again\.$/);
+  });
+});
+
+describe("unsafeLocaleDirReason", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  const home = () => {
+    const dir = mkdtempSync(join(tmpdir(), "dialectos-home-"));
+    dirs.push(dir);
+    return dir;
+  };
+
+  it("refuses the filesystem root, the home directory and any folder holding the config file", () => {
+    const dir = home();
+    const project = join(dir, "project");
+    mkdirSync(project);
+    const env = { HOME: dir };
+    // The config file does not exist yet: the rule reads the path, not the file.
+    expect(getConfigPath(env)).toBe(join(dir, ".config", "dialectos", "config.json"));
+
+    expect(unsafeLocaleDirReason("/", env)).toBe("the filesystem root");
+    expect(unsafeLocaleDirReason(dir, env)).toBe("your home directory");
+    expect(unsafeLocaleDirReason(join(project, ".."), env)).toBe("your home directory");
+    expect(unsafeLocaleDirReason(join(dir, ".config"), env)).toBe("the folder that holds the config file, and so the API key");
+    expect(unsafeLocaleDirReason(join(dir, ".config", "dialectos"), env)).toBe(
+      "the folder that holds the config file, and so the API key"
+    );
+    expect(unsafeLocaleDirReason(project, env)).toBeUndefined();
+    expect(unsafeLocaleDirReason(join(project, "locales"), env)).toBeUndefined();
+  });
+
+  it("follows DIALECTOS_CONFIG: the folder holding a custom config file is refused too", () => {
+    const dir = home();
+    const project = join(dir, "project");
+    mkdirSync(project);
+    const env = { HOME: dir, DIALECTOS_CONFIG: join(project, "dialectos.json") };
+    expect(unsafeLocaleDirReason(project, env)).toBe("the folder that holds the config file, and so the API key");
+    expect(unsafeLocaleDirReason(dir, env)).toBe("your home directory");
+    expect(unsafeLocaleDirReason(join(project, "locales"), env)).toBeUndefined();
+  });
+
+  it("sees through a symlink to the home directory", () => {
+    const dir = home();
+    const link = join(tmpdir(), `dialectos-link-${process.pid}`);
+    symlinkSync(dir, link);
+    dirs.push(link);
+    expect(unsafeLocaleDirReason(link, { HOME: dir })).toBe("your home directory");
+  });
+});
+
+describe("resolveProviderEnv: LLM_ALLOW_LOCAL", () => {
+  it("keeps an explicit LLM_ALLOW_LOCAL=0 against the file's allowLocal: true; empty counts as unset", () => {
+    const file = { ...GLM_FILE, allowLocal: true };
+    expect(resolveProviderEnv({ LLM_ALLOW_LOCAL: "0" }, file).LLM_ALLOW_LOCAL).toBe("0");
+    expect(resolveProviderEnv({ LLM_ALLOW_LOCAL: "" }, file).LLM_ALLOW_LOCAL).toBe("1");
+    expect(resolveProviderEnv({}, file).LLM_ALLOW_LOCAL).toBe("1");
+    expect(resolveProviderEnv({ LLM_ALLOW_LOCAL: "1" }, file).LLM_ALLOW_LOCAL).toBe("1");
   });
 });

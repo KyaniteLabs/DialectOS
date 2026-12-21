@@ -96,7 +96,8 @@ const ERROR_HINTS: Array<{ pattern: RegExp; hint: string }> = [
     hint: "\n  → Network error. Check your internet connection and LLM_API_URL reachability.",
   },
   {
-    pattern: /dialect.*not.*valid|invalid.*dialect/i,
+    // Word-bounded: "Invalid dialectos config …" is a config error, not a dialect one.
+    pattern: /\bdialect\b.*\bnot (?:a )?valid\b|\binvalid dialect\b/i,
     hint: "\n  → Run 'dialectos dialects list' to see all 25 supported dialect codes.",
   },
   {
@@ -106,6 +107,9 @@ const ERROR_HINTS: Array<{ pattern: RegExp; hint: string }> = [
 ];
 
 function getActionableHint(message: string): string {
+  // A config-file error names its own way out (`dialectos configure`); the
+  // dialect pattern below would otherwise read "dialectos … not valid JSON" as one.
+  if (/Invalid dialectos config at /.test(message)) return "";
   for (const { pattern, hint } of ERROR_HINTS) {
     if (pattern.test(message)) return hint;
   }

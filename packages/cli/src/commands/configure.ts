@@ -20,6 +20,7 @@ import {
   findCertifiedModel,
   getConfigPath,
   isLocalEndpoint,
+  unsafeLocaleDirReason,
   type DialectosConfig,
   type LLMApiFormat,
 } from "@dialectos/providers";
@@ -100,6 +101,41 @@ function isDirectory(path: string): boolean {
   }
 }
 
+/** Throws, with the reason, when `dir` is a folder the server must not be given. */
+function refuseUnsafeLocaleDir(dir: string, env: NodeJS.ProcessEnv, wayOut: string): void {
+  const reason = unsafeLocaleDirReason(dir, env);
+  if (reason) {
+    throw new Error(
+      `Locale folder cannot be ${dir}: that is ${reason}, which the server's file tools must not be given. ${wayOut}`
+    );
+  }
+}
+
+/**
+ * The current directory as the default when it is a folder the server may
+ * have; otherwise no default, and an empty answer is refused with the reason.
+ */
+async function askLocaleDir(io: ConfigureIO): Promise<string> {
+  const cwdUnsafe = unsafeLocaleDirReason(io.cwd, io.env);
+  for (;;) {
+    const question = cwdUnsafe
+      ? `${LOCALE_QUESTION} (no default: the current folder is ${cwdUnsafe}, which the server's file tools must not be given)`
+      : `${LOCALE_QUESTION} [default: ${io.cwd}]`;
+    const answer = (await io.ask(question, false)).trim();
+    const candidate = resolve(io.cwd, answer || io.cwd);
+    const unsafe = unsafeLocaleDirReason(candidate, io.env);
+    if (unsafe) {
+      io.print(`  Not ${candidate}: that is ${unsafe}. Name a project folder.`);
+      continue;
+    }
+    if (!isDirectory(candidate)) {
+      io.print(`  Not a folder: ${candidate}. Name a project folder.`);
+      continue;
+    }
+    return candidate;
+  }
+}
+
 async function askFormat(io: ConfigureIO): Promise<LLMApiFormat> {
   for (;;) {
     const answer = (await io.ask(`API format? [openai] (${LLM_API_FORMATS.join(" / ")})`, false)).trim();
@@ -163,6 +199,14 @@ export async function executeConfigure(options: ConfigureOptions, io: ConfigureI
         "Pass every flag (an empty --api-key-stdin means no key), or run it in a terminal."
     );
   }
+  // Checked before anything is asked or read: the flag is fully known now.
+  if (localeFlag) {
+    const dir = resolve(io.cwd, localeFlag);
+    refuseUnsafeLocaleDir(dir, io.env, "Pass --locale-dir with a project folder.");
+    if (!isDirectory(dir)) {
+      throw new Error(`Locale folder is not a directory: ${dir}`);
+    }
+  }
 
   // (a) the model: a certified id fills the API URL and the format from the table
   const model =
@@ -182,13 +226,10 @@ export async function executeConfigure(options: ConfigureOptions, io: ConfigureI
     keyFromStdin ? await io.readStdin() : await io.ask(KEY_QUESTION, true)
   ).trim();
 
-  // (c) the locale folder, in place of a hand-looked-up ALLOWED_LOCALE_DIRS
-  const localeAnswer =
-    localeFlag || (await io.ask(`${LOCALE_QUESTION} [default: ${io.cwd}]`, false)).trim() || io.cwd;
-  const localeDir = resolve(io.cwd, localeAnswer);
-  if (!isDirectory(localeDir)) {
-    throw new Error(`Locale folder is not a directory: ${localeDir}`);
-  }
+  // (c) the locale folder, in place of a hand-looked-up ALLOWED_LOCALE_DIRS.
+  //     Never the home directory, the filesystem root or a folder holding the
+  //     config file: the server's file tools may read and write everything there.
+  const localeDir = localeFlag ? resolve(io.cwd, localeFlag) : await askLocaleDir(io);
 
   // A local endpoint with a non-lmstudio format needs the same allowance as LLM_ALLOW_LOCAL=1;
   // the user chose the address, so the file records that choice.
@@ -222,17 +263,21 @@ export async function executeConfigure(options: ConfigureOptions, io: ConfigureI
 
 /**
  * The real terminal: prompts are written directly, and the key is read
- * through a muted readline so nothing echoes it.
+ * through a muted readline so nothing echoes it. The streams are parameters
+ * so a test can watch the order of calls; the command passes none.
  */
-export function terminalConfigureIO(): ConfigureIO {
-  const input = process.stdin;
+export function terminalConfigureIO(
+  input: NodeJS.ReadStream = process.stdin,
+  stdout: NodeJS.WriteStream = process.stdout
+): ConfigureIO {
   const interactive = input.isTTY === true;
+  const canRaw = typeof input.setRawMode === "function";
   return {
     interactive,
     cwd: process.cwd(),
     env: process.env,
     print: (line) => {
-      process.stdout.write(`${line}\n`);
+      stdout.write(`${line}\n`);
     },
     readStdin: async () => {
       input.setEncoding("utf-8");
@@ -241,19 +286,25 @@ export function terminalConfigureIO(): ConfigureIO {
       return data;
     },
     ask: async (question, hidden) => {
-      process.stdout.write(`${question} `);
+      // Raw mode before the prompt is shown: in cooked mode the terminal itself
+      // echoes what is typed before the muted reader attaches, and that is the key.
+      if (hidden && interactive && canRaw) input.setRawMode(true);
+      stdout.write(`${question} `);
       const output = hidden
         ? new Writable({
             write(_chunk, _encoding, done) {
               done();
             },
           })
-        : process.stdout;
-      const rl = createInterface({ input, output, terminal: interactive });
+        : stdout;
+      let rl: ReturnType<typeof createInterface> | undefined;
       try {
+        rl = createInterface({ input, output, terminal: interactive });
         return await rl.question("");
       } finally {
-        rl.close();
+        // The interface restores cooked mode when it closes; without one, do it here.
+        if (rl) rl.close();
+        else if (hidden && interactive && canRaw) input.setRawMode(false);
       }
     },
   };

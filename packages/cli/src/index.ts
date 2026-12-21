@@ -55,7 +55,7 @@ program
   .description("Ask once and write the config file (model, API key, locale folder)")
   .option("--model <id>", "Model id; a certified id fills the API URL and format")
   .option("--api-key-stdin", "Read the API key from stdin instead of asking (empty = none)")
-  .option("--locale-dir <dir>", "Locale folder the MCP server may read and write (default: the current directory)")
+  .option("--locale-dir <dir>", "Locale folder the MCP server may read and write (default: the current directory; never /, the home directory or the folder holding the config file)")
   .option("--api-url <url>", "API URL for a model outside the certified table")
   .option("--api-format <format>", "API format for a model outside the certified table: openai, anthropic or lmstudio")
   .action(async (options) => {

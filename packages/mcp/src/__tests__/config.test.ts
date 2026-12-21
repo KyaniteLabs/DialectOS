@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -128,6 +128,46 @@ describe("Configuration System", () => {
     const { loadConfig } = await import("../lib/config.js");
 
     expect(() => loadConfig()).toThrow(/Invalid dialectos config at .*dialectos-config\.json: .* Run `dialectos configure` to write it again\./);
+  });
+
+  it("should take a project folder under the home directory from the configure file", async () => {
+    writeConfigureFile({ ...CONFIGURE_FILE, localeDir: join(tempDir, "project") });
+    const { loadConfig } = await import("../lib/config.js");
+
+    expect(loadConfig().security.allowedDirs).toEqual([join(tempDir, "project")]);
+  });
+
+  it.each([
+    [tempDir, "your home directory"],
+    ["/", "the filesystem root"],
+  ])("should refuse to start on a configure file whose locale folder is %s", async (localeDir, reason) => {
+    writeConfigureFile({ ...CONFIGURE_FILE, localeDir });
+    const { loadConfig } = await import("../lib/config.js");
+
+    expect(() => loadConfig()).toThrow(
+      new RegExp(
+        `^Invalid dialectos config at .*dialectos-config\\.json: localeDir is ${reason}, which the server's file tools must not be given\\. Run \`dialectos configure\` from a project folder to write it again\\.$`
+      )
+    );
+    // The server itself: the same refusal before any tool is registered, so no path is ever validated.
+    const { createServer } = await import("../index.js");
+    expect(() => createServer()).toThrow(/localeDir is .* which the server's file tools must not be given/);
+  });
+
+  it("should refuse a configure file whose locale folder merely holds that file, outside the home directory", async () => {
+    const elsewhere = mkdtempSync(join(tmpdir(), "espanol-mcp-config-elsewhere-"));
+    try {
+      const path = join(elsewhere, "dialectos-config.json");
+      writeFileSync(path, JSON.stringify({ ...CONFIGURE_FILE, localeDir: elsewhere }));
+      vi.stubEnv("DIALECTOS_CONFIG", path);
+      const { loadConfig } = await import("../lib/config.js");
+
+      expect(() => loadConfig()).toThrow(
+        /localeDir is the folder that holds the config file, and so the API key, which the server's file tools must not be given/
+      );
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
   });
 
   it("should register the LLM provider from the configure file, with the environment still on top", async () => {

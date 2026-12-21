@@ -105,6 +105,7 @@ export {
   readDialectosConfig,
   resolveProviderEnv,
   isLocalEndpoint,
+  unsafeLocaleDirReason,
 } from "./config.js";
 export type { DialectosConfig, CertifiedModel, LLMApiFormat } from "./config.js";
 

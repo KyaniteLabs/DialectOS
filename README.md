@@ -199,9 +199,12 @@ API key and the one folder it may read and write.
 ```
 
 Without a configured folder the server falls back to its working directory, but
-never to `/` or your home directory; set `ALLOWED_LOCALE_DIRS` (see
+never to `/` or your home directory. `dialectos configure` applies the same rule
+to the folder it records: it refuses `/`, your home directory and the folder
+holding the config file, and asks again; the server refuses a config file that
+names one. Set `ALLOWED_LOCALE_DIRS` (see
 [Environment variables](#environment-variables-ci-and-contributors)) when your
-client starts servers from either.
+client starts servers from `/` or your home directory.
 
 For local development from a source checkout, run `pnpm build` and point your MCP client at `packages/mcp/dist/index.js`.
 

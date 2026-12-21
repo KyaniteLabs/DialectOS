@@ -3,12 +3,14 @@ import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
+import { PassThrough, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
   executeConfigure,
   modelQuestion,
   parseApiFormat,
+  terminalConfigureIO,
   writeConfigFile,
   type ConfigureIO,
   type ConfigureOptions,
@@ -224,15 +226,135 @@ describe("executeConfigure", () => {
     expect(() => parseApiFormat("grpc")).toThrow(/API format must be one of/);
   });
 
-  it("fails on a locale folder that is not a directory before anything is written", async () => {
+  it("re-asks when a typed locale folder is not a folder, and takes the default after", async () => {
     const home = newHome();
     const cwd = join(home, "project");
-    const t = scriptedTerminal(["", "nowhere"], home, cwd);
+    // The model is a flag, so the key is the first question; then the folder, then the re-ask.
+    const t = scriptedTerminal(["", "nowhere", ""], home, cwd);
 
-    await expect(executeConfigure({ model: "glm-4.5-air" }, t.io)).rejects.toThrow(
-      `Locale folder is not a directory: ${join(cwd, "nowhere")}`
-    );
+    const result = await executeConfigure({ model: "glm-4.5-air" }, t.io);
+
+    expect(t.printed).toContain(`  Not a folder: ${join(cwd, "nowhere")}. Name a project folder.`);
+    expect(t.asked).toHaveLength(3);
+    expect(result.config.localeDir).toBe(cwd);
+  });
+
+  it("fails before anything is written when --locale-dir is not a folder", async () => {
+    const home = newHome();
+    const cwd = join(home, "project");
+    const t = scriptedTerminal([], home, cwd, false);
+    t.setStdin("a-key\n");
+
+    await expect(
+      executeConfigure({ model: "glm-4.5-air", apiKeyStdin: true, localeDir: "nowhere" }, t.io)
+    ).rejects.toThrow(`Locale folder is not a directory: ${join(cwd, "nowhere")}`);
     expect(existsSync(join(home, ".config"))).toBe(false);
+  });
+
+  describe("the locale folder is never the home directory, the root or the config file's folder", () => {
+    it("from the home directory: no default is offered, Enter is refused with the reason, a typed project folder is recorded", async () => {
+      const home = newHome();
+      const t = scriptedTerminal(["", "", "", "project"], home, home);
+
+      const result = await executeConfigure({}, t.io);
+
+      const question = t.asked[2].question;
+      expect(question).toBe(
+        "Locale folder the server may read and write? (no default: the current folder is your home directory, which the server's file tools must not be given)"
+      );
+      expect(question).not.toContain("[default:");
+      expect(t.printed).toContain(`  Not ${home}: that is your home directory. Name a project folder.`);
+      expect(t.asked).toHaveLength(4);
+      expect(result.config.localeDir).toBe(join(home, "project"));
+      expect(JSON.parse(readFileSync(result.configPath, "utf-8")).localeDir).toBe(join(home, "project"));
+      expect(result.config.localeDir.startsWith(home + sep)).toBe(true);
+    });
+
+    it("a typed home directory, root or config folder is refused with the reason and re-asked; the default is then taken", async () => {
+      const home = newHome();
+      const cwd = join(home, "project");
+      for (const [answer, reason] of [
+        [home, "your home directory"],
+        ["/", "the filesystem root"],
+        [join(home, ".config"), "the folder that holds the config file, and so the API key"],
+      ] as const) {
+        const t = scriptedTerminal(["", "", answer, ""], home, cwd);
+        const result = await executeConfigure({}, t.io);
+        expect(t.printed).toContain(`  Not ${resolve(cwd, answer)}: that is ${reason}. Name a project folder.`);
+        expect(t.asked).toHaveLength(4);
+        expect(result.config.localeDir).toBe(cwd);
+      }
+    });
+
+    it("--locale-dir naming the home directory, the root or the config file's folder fails before the key is read", async () => {
+      const home = newHome();
+      const cwd = join(home, "project");
+      const cases: Array<[string, string]> = [
+        [home, "your home directory"],
+        ["/", "the filesystem root"],
+        [join(home, ".config"), "the folder that holds the config file, and so the API key"],
+        [join(home, ".config", "dialectos"), "the folder that holds the config file, and so the API key"],
+      ];
+      for (const [flag, reason] of cases) {
+        const t = scriptedTerminal([], home, cwd, false);
+        await expect(
+          executeConfigure({ model: "glm-4.5-air", apiKeyStdin: true, localeDir: flag }, t.io)
+        ).rejects.toThrow(
+          `Locale folder cannot be ${resolve(cwd, flag)}: that is ${reason}, which the server's file tools must not be given. Pass --locale-dir with a project folder.`
+        );
+        expect(t.asked).toEqual([]);
+      }
+      expect(existsSync(join(home, ".config"))).toBe(false);
+    });
+
+    it("the folder holding a custom DIALECTOS_CONFIG file is refused as well", async () => {
+      const home = newHome();
+      const project = join(home, "project");
+      const t = scriptedTerminal([], home, project, false);
+      t.io.env = { HOME: home, DIALECTOS_CONFIG: join(project, "dialectos.json") };
+      t.setStdin("a-key\n");
+
+      await expect(
+        executeConfigure({ model: "glm-4.5-air", apiKeyStdin: true, localeDir: project }, t.io)
+      ).rejects.toThrow(/that is the folder that holds the config file, and so the API key, which the server's file tools must not be given\./);
+      expect(existsSync(join(project, "dialectos.json"))).toBe(false);
+    });
+  });
+
+  it("puts the terminal in raw mode before a hidden prompt is shown and back to cooked mode after; a visible question never does", async () => {
+    const calls: string[] = [];
+    const input = Object.assign(new PassThrough(), {
+      isTTY: true,
+      setRawMode(mode: boolean) {
+        calls.push(`raw:${mode}`);
+        return input;
+      },
+    }) as unknown as NodeJS.ReadStream;
+    const stdout = new Writable({
+      write(chunk: Buffer | string, _encoding, done) {
+        calls.push(`write:${String(chunk)}`);
+        done();
+      },
+    }) as unknown as NodeJS.WriteStream;
+    const io = terminalConfigureIO(input, stdout);
+    expect(io.interactive).toBe(true);
+
+    const hidden = io.ask("API key?", true);
+    expect(calls[0]).toBe("raw:true");
+    expect(calls[1]).toBe("write:API key? ");
+    input.write("a-key\r");
+    expect(await hidden).toBe("a-key");
+    const rawCalls = calls.filter((call) => call.startsWith("raw:"));
+    expect(rawCalls[0]).toBe("raw:true");
+    expect(rawCalls.at(-1)).toBe("raw:false");
+    // Cooked mode never comes back before the question has ended.
+    expect(rawCalls.slice(1, -1)).not.toContain("raw:false");
+
+    calls.length = 0;
+    const visible = io.ask("Model?", false);
+    expect(calls[0]).toBe("write:Model? ");
+    input.write("glm-5.1\r");
+    expect(await visible).toBe("glm-5.1");
   });
 
   it("stores no key when the answer is empty", async () => {
@@ -425,5 +547,24 @@ describe("the built CLI", () => {
     expect(r.status).toBe(1);
     // The CLI's error sanitizer rewrites file paths to [path]; the line still names the way out.
     expect(r.stderr).toMatch(/Invalid dialectos config at (\[path\]|.*config\.json): .* Run `dialectos configure` to write it again\./);
+  }, 60_000);
+
+  it("never prints the key when a hand-edited file has an unquoted key value, and adds no dialect hint", async () => {
+    const home = newHome();
+    mkdirSync(join(home, ".config", "dialectos"), { recursive: true });
+    const marker = "PROBEUNQUOTEDKEY9876";
+    writeFileSync(
+      join(home, ".config", "dialectos", "config.json"),
+      `{\n  "model": "glm-4.5-air",\n  "apiUrl": "${ZAI}",\n  "apiFormat": "anthropic",\n  "apiKey": ${marker},\n  "localeDir": "/tmp"\n}\n`
+    );
+    const r = await run(["translate", "Hello world", "--dialect", "es-MX"], home);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/Invalid dialectos config at .*: not valid JSON at line 5, column 13\. Run `dialectos configure` to write it again\./);
+    expect(r.stderr).not.toContain(marker);
+    expect(r.stderr).not.toContain(marker.slice(0, 10));
+    expect(r.stdout).not.toContain(marker);
+    expect(r.stderr).not.toContain("dialects list");
+    const leaks = filesContaining(home, marker).filter((path) => path.endsWith("config.json") === false);
+    expect(leaks).toEqual([]);
   }, 60_000);
 });

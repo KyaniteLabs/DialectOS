@@ -6,10 +6,11 @@
  * contributors keep working with the env vars alone.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, parse, resolve, sep } from "node:path";
 import { z } from "zod";
+import { jsonErrorOffset, lineColumn } from "./json-error-position.js";
 
 /** Env var naming a config file explicitly (tests, CI, several profiles). */
 export const DIALECTOS_CONFIG_ENV = "DIALECTOS_CONFIG";
@@ -73,14 +74,21 @@ const configSchema = z.object({
 /** The config file as stored: model, derived endpoint and format, key, locale folder. */
 export type DialectosConfig = z.infer<typeof configSchema>;
 
-function configDir(env: NodeJS.ProcessEnv): string | undefined {
-  if (env.XDG_CONFIG_HOME) return resolve(env.XDG_CONFIG_HOME);
+/** The home directory the config path derives from; undefined when none can be determined. */
+function homeDirectory(env: NodeJS.ProcessEnv): string | undefined {
   const home = env.HOME || env.USERPROFILE;
+  if (home) return resolve(home);
   try {
-    return join(home || homedir(), ".config");
+    return homedir() || undefined;
   } catch {
     return undefined;
   }
+}
+
+function configDir(env: NodeJS.ProcessEnv): string | undefined {
+  if (env.XDG_CONFIG_HOME) return resolve(env.XDG_CONFIG_HOME);
+  const home = homeDirectory(env);
+  return home ? join(home, ".config") : undefined;
 }
 
 /**
@@ -94,6 +102,42 @@ export function getConfigPath(env: NodeJS.ProcessEnv = process.env): string | un
   return dir ? join(dir, DEFAULT_CONFIG_RELPATH) : undefined;
 }
 
+/** The path with symlinks resolved when it exists; the resolved path otherwise. */
+function canonical(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Whether `path` is `dir` itself or lies inside it. */
+function holds(dir: string, path: string): boolean {
+  return path === dir || path.startsWith(dir.endsWith(sep) ? dir : dir + sep);
+}
+
+/**
+ * Why `dir` must not be the locale folder, or undefined when it may.
+ *
+ * The MCP server's file tools may read and write everything under the locale
+ * folder. Given the home directory, the filesystem root or a folder that holds
+ * the config file, they would reach every dotfile and the API key itself, and
+ * the server's own guard against the first two never runs on a configured
+ * folder. So `dialectos configure` refuses such a folder and re-asks, and the
+ * MCP server refuses a config file that names one, whatever wrote it.
+ */
+export function unsafeLocaleDirReason(dir: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const target = canonical(dir);
+  if (target === parse(target).root) return "the filesystem root";
+  const home = homeDirectory(env);
+  if (home && target === canonical(home)) return "your home directory";
+  const configPath = getConfigPath(env);
+  if (configPath && holds(target, canonical(configPath))) {
+    return "the folder that holds the config file, and so the API key";
+  }
+  return undefined;
+}
+
 /**
  * Read the config file; undefined when there is none.
  * Throws, naming the path, when a file exists but cannot be read or parsed.
@@ -103,12 +147,26 @@ export function readDialectosConfig(env: NodeJS.ProcessEnv = process.env): Diale
   if (!configPath || !existsSync(configPath)) return undefined;
 
   const again = " Run `dialectos configure` to write it again.";
+  let text: string;
+  try {
+    text = readFileSync(configPath, "utf-8");
+  } catch (error) {
+    // The code only: the message of a read error is not ours to quote.
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    throw new Error(`Invalid dialectos config at ${configPath}: cannot be read (${code ?? "read error"}).${again}`);
+  }
+  // A position of our own, never V8's message: it quotes the text around the
+  // error, and the text holds the key.
+  const offset = jsonErrorOffset(text);
+  if (offset >= 0) {
+    const { line, column } = lineColumn(text, offset);
+    throw new Error(`Invalid dialectos config at ${configPath}: not valid JSON at line ${line}, column ${column}.${again}`);
+  }
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(configPath, "utf-8"));
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`Invalid dialectos config at ${configPath}: ${reason}.${again}`);
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error(`Invalid dialectos config at ${configPath}: not valid JSON.${again}`);
   }
 
   const parsed = configSchema.safeParse(raw);

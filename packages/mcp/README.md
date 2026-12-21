@@ -29,7 +29,9 @@ Add to your MCP client configuration. Run `dialectos configure` once first: the 
 server may read or write; when set, it replaces the folder `dialectos configure`
 recorded. Without either the server falls back to its working directory, but
 never to `/` or your home directory, so set it when your client starts servers
-from either.
+from either. `dialectos configure` never records `/`, the home directory or the
+folder holding the config file, and the server refuses to start on a config
+file that names one, whatever wrote it.
 
 ## Available Tools
 

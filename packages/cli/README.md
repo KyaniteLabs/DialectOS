@@ -29,7 +29,7 @@ dialectos configure
 printf '%s\n' "$ZAI_API_KEY" | dialectos configure --model glm-4.5-air --api-key-stdin --locale-dir .
 ```
 
-Options: `--model <id>` (a certified id — `glm-4.5-air`, `glm-5.1`, `qwen3.5-9b` — fills in the API URL and format), `--api-key-stdin`, `--locale-dir <dir>` (the folder the MCP server may read and write; default: the current directory), and for any other model `--api-url <url>` and `--api-format <openai|anthropic|lmstudio>`. The CLI and the MCP server read the file; environment variables still win over it (`LLM_API_URL`, `LLM_MODEL`, `LLM_API_FORMAT`, `LLM_API_KEY`, `LLM_ALLOW_LOCAL`, `ALLOWED_LOCALE_DIRS`).
+Options: `--model <id>` (a certified id — `glm-4.5-air`, `glm-5.1`, `qwen3.5-9b` — fills in the API URL and format), `--api-key-stdin`, `--locale-dir <dir>` (the folder the MCP server may read and write; default: the current directory, and never `/`, the home directory or the folder holding the config file — those are refused with the reason and asked again), and for any other model `--api-url <url>` and `--api-format <openai|anthropic|lmstudio>`. The CLI and the MCP server read the file; environment variables still win over it (`LLM_API_URL`, `LLM_MODEL`, `LLM_API_FORMAT`, `LLM_API_KEY`, `LLM_ALLOW_LOCAL`, `ALLOWED_LOCALE_DIRS`).
 
 ### Translation
 

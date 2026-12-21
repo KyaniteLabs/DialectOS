@@ -6,7 +6,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { readDialectosConfig } from "@dialectos/providers";
+import { getConfigPath as getDialectosConfigPath, readDialectosConfig, unsafeLocaleDirReason } from "@dialectos/providers";
 
 const configSchema = z.object({
   rateLimit: z.object({
@@ -78,10 +78,21 @@ export function loadConfig(configPath?: string): MCPConfig {
 
   // 3. Fall back to the `dialectos configure` file for the folder the server
   //    may read and write (its localeDir), so a user never looks up an absolute
-  //    path to type into ALLOWED_LOCALE_DIRS.
+  //    path to type into ALLOWED_LOCALE_DIRS. The same rule `configure` applies
+  //    holds here, whatever wrote the file: the home directory, the root or the
+  //    folder holding the config file would open every dotfile and the key to
+  //    the file tools, so such a file is refused, not served.
   if (config.security.allowedDirs.length === 0) {
     const dialectos = readDialectosConfig();
     if (dialectos?.localeDir) {
+      const unsafe = unsafeLocaleDirReason(dialectos.localeDir);
+      if (unsafe) {
+        const configPath = getDialectosConfigPath() ?? "the dialectos config file";
+        throw new Error(
+          `Invalid dialectos config at ${configPath}: localeDir is ${unsafe}, which the server's file tools must not be given. ` +
+            "Run `dialectos configure` from a project folder to write it again."
+        );
+      }
       config.security.allowedDirs = [dialectos.localeDir];
     }
   }
