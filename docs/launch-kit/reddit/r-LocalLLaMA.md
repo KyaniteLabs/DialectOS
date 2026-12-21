@@ -20,10 +20,9 @@ But local models can do much better with the right prompts.
 **What it does:**
 
 ```bash
-# Test any local model against 25 Spanish dialects
-LM_STUDIO_URL="http://127.0.0.1:1234" \
-LLM_MODEL="qwen3.5-9b" \
-LLM_API_FORMAT="lmstudio" \
+# Test any local model against 25 Spanish dialects (from a source checkout)
+pnpm install && pnpm build
+node packages/cli/dist/cli.js configure   # once: pick qwen3.5-9b for LM Studio, or name your model
 pnpm dialect:certify -- --live --provider=llm --out=/tmp/certify
 ```
 

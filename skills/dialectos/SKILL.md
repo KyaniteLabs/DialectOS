@@ -9,7 +9,7 @@ Use DialectOS when an agent needs regional Spanish localization that preserves s
 
 ## Start Here
 
-- Read `../../README.md` for quick start, provider setup, supported workflows, and certification commands.
+- Read `../../README.md` for quick start, the one-time `dialectos configure`, supported workflows, and certification commands.
 - Read `../../packages/cli/README.md` for CLI commands.
 - Read `../../packages/mcp/README.md` for the 18 MCP tools and client configuration.
 - Use `../../llms.txt` for a compact public summary when another agent needs project context.
@@ -53,6 +53,8 @@ dialectos dialects list
 
 ## MCP Setup
 
+Run `dialectos configure` once first (one line per decision, each with a default): the server reads that file for the model, the API key and the one folder it may read and write. `ALLOWED_LOCALE_DIRS` still overrides the folder when a host must set it.
+
 ```json
 {
   "mcpServers": {
@@ -61,10 +63,7 @@ dialectos dialects list
       "args": [
         "dlx",
         "https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz"
-      ],
-      "env": {
-        "ALLOWED_LOCALE_DIRS": "/path/to/locales"
-      }
+      ]
     }
   }
 }

@@ -31,10 +31,8 @@ cd DialectOS
 pnpm install
 pnpm build
 
-# Run with local LLM via LM Studio
-LM_STUDIO_URL="http://127.0.0.1:1234" \
-LLM_MODEL="qwen3.5-9b" \
-LLM_API_FORMAT="lmstudio" \
+# Run with a local LLM via LM Studio
+node packages/cli/dist/cli.js configure   # once: pick qwen3.5-9b, or name your model
 pnpm dialect:eval -- --live --provider=llm
 ```
 

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createProviderRegistry, resetDefaultProviderRegistryForTests } from "@dialectos/providers";
 
 const ENV_KEYS = [
@@ -13,10 +15,15 @@ const ENV_KEYS = [
   "LM_STUDIO_URL",
 ];
 
+// With no env object, the factory also reads the `dialectos configure` file;
+// point it at a path that exists on no machine so these tests see the env alone.
+const NO_CONFIG_FILE = join(tmpdir(), "dialectos-no-config", "config.json");
+
 function clearProviderEnv() {
   for (const key of ENV_KEYS) {
     delete process.env[key];
   }
+  process.env.DIALECTOS_CONFIG = NO_CONFIG_FILE;
   resetDefaultProviderRegistryForTests();
 }
 

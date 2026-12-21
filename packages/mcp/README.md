@@ -6,7 +6,7 @@ Model Context Protocol server providing 18 tools for Spanish dialect translation
 
 ## Usage
 
-Add to your MCP client configuration:
+Add to your MCP client configuration. Run `dialectos configure` once first: the server reads that file for the model, the API key and the one folder it may read and write.
 
 ```json
 {
@@ -18,8 +18,7 @@ Add to your MCP client configuration:
         "https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz"
       ],
       "env": {
-        "DEEPL_AUTH_KEY": "your-key",
-        "ALLOWED_LOCALE_DIRS": "/path/to/locales"
+        "DEEPL_AUTH_KEY": "your-key"
       }
     }
   }
@@ -27,9 +26,12 @@ Add to your MCP client configuration:
 ```
 
 `ALLOWED_LOCALE_DIRS` is a comma-separated list of the only directories the
-server may read or write; when set, it replaces the working directory. Without
-it the server falls back to its working directory, but never to `/` or your
-home directory, so set it when your client starts servers from either.
+server may read or write; when set, it replaces the folder `dialectos configure`
+recorded. Without either the server falls back to its working directory, but
+never to `/` or your home directory, so set it when your client starts servers
+from either. `dialectos configure` never records `/`, the home directory or the
+folder holding the config file, and the server refuses to start on a config
+file that names one, whatever wrote it.
 
 ## Available Tools
 

@@ -104,125 +104,43 @@ Spanish is not one language — it's **25 regional variants** with different voc
 
 > **Install note:** DialectOS v0.3.2 is distributed as GitHub Release tarballs. `GET https://registry.npmjs.org/@kyanitelabs/dialectos` and `GET https://registry.npmjs.org/dialectos` both return **404** — there is no npm package. The CLI and MCP tarballs bundle the unpublished `@dialectos/*` workspace packages, so a single `pnpm add -g` / `pnpm dlx` of the tarball URL works. Clone the repo only for local development or the browser demo.
 
-### MCP setup
-
-Add the released MCP server to Claude Desktop, Cursor, or any MCP client:
-
-```json
-{
-  "mcpServers": {
-    "dialectos": {
-      "command": "pnpm",
-      "args": [
-        "dlx",
-        "https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz"
-      ],
-      "env": {
-        "LLM_API_URL": "https://your-llm-gateway/v1/chat/completions",
-        "LLM_MODEL": "your-dialect-capable-model",
-        "LLM_API_KEY": "your-key-if-required",
-        "LLM_API_FORMAT": "openai",
-        "ALLOWED_LOCALE_DIRS": "/path/to/locales"
-      }
-    }
-  }
-}
-```
-
-`ALLOWED_LOCALE_DIRS` is a comma-separated list of the only directories the
-server may read or write; when set, it replaces the working directory. Without
-it the server falls back to its working directory, but never to `/` or your
-home directory, so set it when your client starts servers from either.
-
-For local development from a source checkout, run `pnpm build` and point your MCP client at `packages/mcp/dist/index.js`.
-
-### Full-app browser demo
-
-The browser demo requires a source checkout.
-
-The browser demo is no longer a fake/static rule replacer. It calls a local
-DialectOS backend, and that backend calls the configured provider stack.
-
-```bash
-LLM_API_URL="http://127.0.0.1:1234/v1/chat/completions" \
-LLM_API_FORMAT="openai" \
-LLM_MODEL="your-local-model-name" \
-LLM_ALLOW_LOCAL=1 \
-pnpm demo
-```
-
-Open `http://127.0.0.1:8080`.
-
-For the beginner container walkthrough, see
-[`docs/full-app-demo.md`](docs/full-app-demo.md).
-
-### Recommended certified models
-
-For `v0.3.0`, the recommended default cloud model is `glm-4.5-air` through the Z.ai international Anthropic-compatible endpoint. It passed basic, expanded adversarial, and long-document certification. Use `glm-5.1` when you want the higher-confidence/premium option, and `qwen3.5-9b` via LM Studio for local/offline certification.
-
-```bash
-export LLM_API_URL="https://api.z.ai/api/anthropic/v1/messages"
-export LLM_MODEL="glm-4.5-air"
-export LLM_API_FORMAT="anthropic"
-export LLM_API_KEY="..."
-```
-
-### LM Studio local model testing
-
-Start LM Studio's local server, then point DialectOS at any downloaded local model. `LLM_API_FORMAT=lmstudio` uses LM Studio's native REST API and loads the model just-in-time when needed.
-
-```bash
-LM_STUDIO_URL="http://127.0.0.1:1234" \
-LLM_MODEL="publisher/model-key-or-api-identifier" \
-LLM_API_FORMAT="lmstudio" \
-pnpm dialect:eval -- --live --provider=llm --out=/tmp/dialectos-lmstudio-eval
-```
-
-### Incremental provider certification
-
-Use `dialect:certify` for long local-model or cloud-provider runs. It writes `events.jsonl`, `progress.json`, and an incrementally updated `results.json` after every sample, with per-sample timeout protection.
-
-```bash
-LM_STUDIO_URL="http://127.0.0.1:1234" \
-LLM_MODEL="qwen3.5-9b" \
-LLM_API_FORMAT="lmstudio" \
-pnpm dialect:certify -- --live --provider=llm --sample-timeout-ms=300000 --out=/tmp/dialectos-certify
-```
-
-### Adversarial dialect certification
-
-Use `dialect:certify:adversarial` to run paraphrase, dialect-collision, taboo-copy, placeholder, register, and repeatability traps. It wraps `dialect:certify` and writes a `failure-matrix.md` plus aggregate repeatability results.
-
-```bash
-pnpm dialect:certify:adversarial -- --live --provider=llm --repeat=2 --sample-timeout-ms=300000 --out=/tmp/dialectos-adversarial
-```
-
-### Long-document certification
-
-Use `dialect:certify:documents` to certify README/API-doc/locale JSON flows, not just sentence fixtures. It checks markdown structure, placeholders, URLs, code fences, API tables, and locale JSON outputs.
-
-```bash
-pnpm dialect:certify:documents -- --live --provider=llm --dialects=es-MX,es-PA,es-PR --out=/tmp/dialectos-doc-cert
-```
-
-### Customer-facing certification report
-
-Use `dialect:report` to turn certification artifacts into a customer-facing Markdown deliverable for paid launch audits.
-
-```bash
-pnpm dialect:report -- --input=audits/release-candidate-2026-04-22/model-matrix.json --out=customer-report.md --customer="Acme SaaS" --product="Spanish launch"
-```
-
-### CLI install
+### Install and configure
 
 ```bash
 # Install the v0.3.2 CLI tarball from the GitHub Release
 pnpm add -g https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-cli-0.3.2.tgz
 
-# Or use a local source checkout
-pnpm install --frozen-lockfile
-pnpm build
+# Ask once: one line per decision, each with a default. DialectOS writes its own config file.
+dialectos configure
+```
 
+```text
+Model? [glm-4.5-air] (glm-4.5-air / glm-5.1 / qwen3.5-9b / <any provider model id>)
+API key? (hidden; stored only in the config file; Enter = none, for a local model)
+Locale folder the server may read and write? [default: /home/you/project]
+Created /home/you/.config/dialectos/config.json
+  model:      glm-4.5-air
+  api url:    https://api.z.ai/api/anthropic/v1/messages
+  api format: anthropic
+  api key:    set (stored in this file only)
+  locale dir: /home/you/project
+Next: dialectos translate "Hello world" --dialect es-MX
+```
+
+A certified model fills in its API URL and format; any other model is asked for
+them. The file lives at `$DIALECTOS_CONFIG` or `~/.config/dialectos/config.json`,
+is created `0600` inside a `0700` directory and replaced atomically, and the key
+is never printed, logged or sent to telemetry. The CLI and the MCP server read
+the same file. Scripts pass the three flags and get no prompt (an empty key means
+none, for a local model):
+
+```bash
+printf '%s\n' "$ZAI_API_KEY" | dialectos configure --model glm-4.5-air --api-key-stdin --locale-dir .
+```
+
+### Translate
+
+```bash
 # Translate to Mexican Spanish
 dialectos translate "Hello world" --dialect es-MX
 
@@ -259,6 +177,128 @@ dialectos i18n detect-missing ./locales/en.json ./locales/es.json
 # List all supported dialects
 dialectos dialects list
 ```
+
+### MCP setup
+
+Add the released MCP server to Claude Desktop, Cursor, or any MCP client. Run
+`dialectos configure` first: the server reads the same file for the model, the
+API key and the one folder it may read and write.
+
+```json
+{
+  "mcpServers": {
+    "dialectos": {
+      "command": "pnpm",
+      "args": [
+        "dlx",
+        "https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz"
+      ]
+    }
+  }
+}
+```
+
+Without a configured folder the server falls back to its working directory, but
+never to `/` or your home directory. `dialectos configure` applies the same rule
+to the folder it records: it refuses `/`, your home directory and the folder
+holding the config file, and asks again; the server refuses a config file that
+names one. Set `ALLOWED_LOCALE_DIRS` (see
+[Environment variables](#environment-variables-ci-and-contributors)) when your
+client starts servers from `/` or your home directory.
+
+For local development from a source checkout, run `pnpm build` and point your MCP client at `packages/mcp/dist/index.js`.
+
+### Full-app browser demo
+
+The browser demo requires a source checkout.
+
+The browser demo is no longer a fake/static rule replacer. It calls a local
+DialectOS backend, and that backend calls the configured provider stack.
+
+```bash
+pnpm demo
+```
+
+The demo reads the same config file as the CLI. For a model on a local
+OpenAI-compatible server, run `dialectos configure` with that model's id and
+accept the local URL it offers.
+
+Open `http://127.0.0.1:8080`.
+
+For the beginner container walkthrough, see
+[`docs/full-app-demo.md`](docs/full-app-demo.md).
+
+### Recommended certified models
+
+`dialectos configure` knows three certified models and fills in their API URL and
+format. For `v0.3.0`, the recommended default cloud model is `glm-4.5-air` through
+the Z.ai international Anthropic-compatible endpoint. It passed basic, expanded
+adversarial, and long-document certification. Use `glm-5.1` when you want the
+higher-confidence/premium option, and `qwen3.5-9b` via LM Studio for
+local/offline certification.
+
+### LM Studio local model testing
+
+Start LM Studio's local server, then point DialectOS at any downloaded local
+model: pick `qwen3.5-9b` in `dialectos configure`, or name any other model and
+answer `lmstudio` for its format. `lmstudio` uses LM Studio's native REST API and
+loads the model just-in-time when needed. The certification scripts below read
+the config file; see
+[Environment variables](#environment-variables-ci-and-contributors) to override
+it.
+
+```bash
+pnpm dialect:eval -- --live --provider=llm --out=/tmp/dialectos-lmstudio-eval
+```
+
+### Incremental provider certification
+
+Use `dialect:certify` for long local-model or cloud-provider runs. It writes `events.jsonl`, `progress.json`, and an incrementally updated `results.json` after every sample, with per-sample timeout protection.
+
+```bash
+pnpm dialect:certify -- --live --provider=llm --sample-timeout-ms=300000 --out=/tmp/dialectos-certify
+```
+
+### Adversarial dialect certification
+
+Use `dialect:certify:adversarial` to run paraphrase, dialect-collision, taboo-copy, placeholder, register, and repeatability traps. It wraps `dialect:certify` and writes a `failure-matrix.md` plus aggregate repeatability results.
+
+```bash
+pnpm dialect:certify:adversarial -- --live --provider=llm --repeat=2 --sample-timeout-ms=300000 --out=/tmp/dialectos-adversarial
+```
+
+### Long-document certification
+
+Use `dialect:certify:documents` to certify README/API-doc/locale JSON flows, not just sentence fixtures. It checks markdown structure, placeholders, URLs, code fences, API tables, and locale JSON outputs.
+
+```bash
+pnpm dialect:certify:documents -- --live --provider=llm --dialects=es-MX,es-PA,es-PR --out=/tmp/dialectos-doc-cert
+```
+
+### Customer-facing certification report
+
+Use `dialect:report` to turn certification artifacts into a customer-facing Markdown deliverable for paid launch audits.
+
+```bash
+pnpm dialect:report -- --input=audits/release-candidate-2026-04-22/model-matrix.json --out=customer-report.md --customer="Acme SaaS" --product="Spanish launch"
+```
+
+### Environment variables (CI and contributors)
+
+The config file is for people. CI and contributors set the same settings as
+environment variables; for every setting the precedence is environment variable
+> config file > built-in default, so a configured machine keeps working and a CI
+runner needs no file.
+
+| Variable | Setting | Built-in default |
+| --- | --- | --- |
+| `LLM_API_URL` (or `LLM_ENDPOINT`, `LM_STUDIO_URL`) | API URL | filled from the certified-model table |
+| `LLM_MODEL` | model id | none; `dialectos configure` offers `glm-4.5-air` |
+| `LLM_API_FORMAT` | `openai`, `anthropic` or `lmstudio` | from the certified-model table, else `openai` |
+| `LLM_API_KEY` | API key | none |
+| `LLM_ALLOW_LOCAL` | `1` allows a localhost or private-network endpoint | off; a `lmstudio` model is always allowed |
+| `ALLOWED_LOCALE_DIRS` | comma-separated folders the MCP server may read and write | the folder `dialectos configure` recorded, else the working directory |
+| `DEEPL_AUTH_KEY`, `LIBRETRANSLATE_URL`, `ENABLE_MYMEMORY` | the non-LLM providers | off |
 
 ### From source
 

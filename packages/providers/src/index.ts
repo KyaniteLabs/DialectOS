@@ -92,6 +92,23 @@ export {
 } from "./factory.js";
 export type { ProviderFactoryEnv } from "./factory.js";
 
+// User configuration (`dialectos configure`): one loader for the CLI and the MCP server
+export {
+  DIALECTOS_CONFIG_ENV,
+  DEFAULT_CONFIG_RELPATH,
+  LLM_API_FORMATS,
+  CERTIFIED_MODELS,
+  DEFAULT_MODEL,
+  DEFAULT_CUSTOM_API_URL,
+  findCertifiedModel,
+  getConfigPath,
+  readDialectosConfig,
+  resolveProviderEnv,
+  isLocalEndpoint,
+  unsafeLocaleDirReason,
+} from "./config.js";
+export type { DialectosConfig, CertifiedModel, LLMApiFormat } from "./config.js";
+
 // Quality gates
 export { runQualityGates, lengthSanityCheck, dialectComplianceCheck, personConsistencyCheck, haberTenerCheck, garbagePatternCheck, negationPreservationCheck } from "./quality-gates.js";
 export type { QualityGateResult, QualityGateContext, ModelTier } from "./quality-gates.js";

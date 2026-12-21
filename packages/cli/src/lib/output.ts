@@ -81,11 +81,11 @@ export function sanitizeConsoleOutput(message: string): string {
 const ERROR_HINTS: Array<{ pattern: RegExp; hint: string }> = [
   {
     pattern: /No provider configured|No translation providers|Provider not available/i,
-    hint: "\n  → Set LLM_API_URL and LLM_MODEL in your .env file, or run with a local model.\n    See .env.example for all options.",
+    hint: "\n  → Run `dialectos configure` to write your config file (model, API key, locale folder).\n    CI can set LLM_API_URL, LLM_MODEL, LLM_API_FORMAT and LLM_API_KEY instead.",
   },
   {
     pattern: /LLM_API_URL|LLM_MODEL|api key|api_key|authorization/i,
-    hint: "\n  → Check your .env file has LLM_API_URL, LLM_MODEL, and LLM_API_KEY (if required).\n    Copy .env.example to .env and fill in your values.",
+    hint: "\n  → Run `dialectos configure` to set or replace the API key.\n    CI can set LLM_API_URL, LLM_MODEL, LLM_API_FORMAT and LLM_API_KEY instead.",
   },
   {
     pattern: /rate limit|too many requests|429/i,
@@ -96,7 +96,8 @@ const ERROR_HINTS: Array<{ pattern: RegExp; hint: string }> = [
     hint: "\n  → Network error. Check your internet connection and LLM_API_URL reachability.",
   },
   {
-    pattern: /dialect.*not.*valid|invalid.*dialect/i,
+    // Word-bounded: "Invalid dialectos config …" is a config error, not a dialect one.
+    pattern: /\bdialect\b.*\bnot (?:a )?valid\b|\binvalid dialect\b/i,
     hint: "\n  → Run 'dialectos dialects list' to see all 25 supported dialect codes.",
   },
   {
@@ -106,6 +107,9 @@ const ERROR_HINTS: Array<{ pattern: RegExp; hint: string }> = [
 ];
 
 function getActionableHint(message: string): string {
+  // A config-file error names its own way out (`dialectos configure`); the
+  // dialect pattern below would otherwise read "dialectos … not valid JSON" as one.
+  if (/Invalid dialectos config at /.test(message)) return "";
   for (const { pattern, hint } of ERROR_HINTS) {
     if (pattern.test(message)) return hint;
   }

@@ -38,15 +38,15 @@ Bad container uses:
 
 Start your model server first. It needs to expose an OpenAI-compatible chat endpoint.
 
-Then run:
+Then, from a source checkout, configure once and start the demo:
 
 ```bash
-LLM_API_URL="http://127.0.0.1:1234/v1/chat/completions" \
-LLM_API_FORMAT="openai" \
-LLM_MODEL="your-local-model-name" \
-LLM_ALLOW_LOCAL=1 \
+pnpm build
+node packages/cli/dist/cli.js configure   # your model's id; its URL (a local one is fine); Enter = no key
 pnpm demo
 ```
+
+`configure` asks one line per decision and writes `~/.config/dialectos/config.json`; the demo reads that file, so no environment variables are needed.
 
 Open:
 

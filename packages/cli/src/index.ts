@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { Command } from "commander";
 import { executeTranslate } from "./commands/translate.js";
+import { executeConfigure, terminalConfigureIO } from "./commands/configure.js";
 import { createTranslateReadmeCommand } from "./commands/translate-readme.js";
 import { executeTranslateApiDocs, executeExtractTranslatable, type TranslateApiDocsOptions } from "./commands/translate-api-docs.js";
 import { executeDialectsList, executeDialectsDetect } from "./commands/dialects.js";
@@ -47,6 +48,25 @@ program
   .name("dialectos")
   .description("Spanish translation CLI with dialect awareness")
   .version(packageJson.version);
+
+// configure command — asks once and writes the config file
+program
+  .command("configure")
+  .description("Ask once and write the config file (model, API key, locale folder)")
+  .option("--model <id>", "Model id; a certified id fills the API URL and format")
+  .option("--api-key-stdin", "Read the API key from stdin instead of asking (empty = none)")
+  .option("--locale-dir <dir>", "Locale folder the MCP server may read and write (default: the current directory; never /, the home directory or the folder holding the config file)")
+  .option("--api-url <url>", "API URL for a model outside the certified table")
+  .option("--api-format <format>", "API format for a model outside the certified table: openai, anthropic or lmstudio")
+  .action(async (options) => {
+    try {
+      await executeConfigure(options, terminalConfigureIO());
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      writeError(message);
+      process.exit(1);
+    }
+  });
 
 // Translate command
 program

@@ -12,6 +12,15 @@ If you're using Claude Desktop, Cursor, or any MCP client and want **native tran
 
 **[DialectOS](https://github.com/KyaniteLabs/DialectOS)** is an MCP server built specifically for Spanish dialect translation. It exposes 18 tools:
 
+Install the CLI and answer three questions once (one line per decision, each with a default; `glm-4.5-air` through Z.ai is the default model, a local LM Studio model is another choice). DialectOS writes its own config file, so no key goes into the client's config:
+
+```bash
+pnpm add -g https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-cli-0.3.2.tgz
+dialectos configure
+```
+
+The client entry is then command and args only; the server reads that file for the model, the key and the folder it may use:
+
 ```json
 {
   "mcpServers": {
@@ -20,11 +29,7 @@ If you're using Claude Desktop, Cursor, or any MCP client and want **native tran
       "args": [
         "dlx",
         "https://github.com/KyaniteLabs/DialectOS/releases/download/v0.3.2/dialectos-mcp-0.3.2.tgz"
-      ],
-      "env": {
-        "LLM_API_URL": "https://api.openai.com/v1/chat/completions",
-        "LLM_MODEL": "gpt-4o"
-      }
+      ]
     }
   }
 }
