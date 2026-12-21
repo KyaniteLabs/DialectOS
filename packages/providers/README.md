@@ -40,6 +40,15 @@ const provider = registry.getAuto();
 const result = await provider.translate("Hello", "en", "es");
 ```
 
+### Configuration: the `dialectos configure` file, then the environment
+
+People run `dialectos configure` once; it writes `~/.config/dialectos/config.json`
+(or `$DIALECTOS_CONFIG`) with the model, its API URL and format, the API key and
+the locale folder. `createProviderRegistry()` with no argument reads that file
+under the environment: for every setting, environment variable > config file >
+built-in default, and an explicit env object passed to the factory is used as
+given. The variables below are the contributor and CI path.
+
 ### LLM compatibility
 
 Use `LLM_API_FORMAT=openai` for OpenAI-compatible chat-completions gateways, `LLM_API_FORMAT=anthropic` for Anthropic-compatible messages gateways, and `LLM_API_FORMAT=lmstudio` for LM Studio native REST with just-in-time local model loading.

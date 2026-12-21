@@ -19,6 +19,18 @@ pnpm build
 
 The examples below use the installed `dialectos` binary. For a source checkout, run `pnpm build` first and replace `dialectos` with `node packages/cli/dist/cli.js`.
 
+### Configure (once)
+
+```bash
+# One line per decision, each with a default; writes ~/.config/dialectos/config.json (0600) atomically
+dialectos configure
+
+# Scripts: all three flags, no prompt (an empty key means none, for a local model)
+printf '%s\n' "$ZAI_API_KEY" | dialectos configure --model glm-4.5-air --api-key-stdin --locale-dir .
+```
+
+Options: `--model <id>` (a certified id — `glm-4.5-air`, `glm-5.1`, `qwen3.5-9b` — fills in the API URL and format), `--api-key-stdin`, `--locale-dir <dir>` (the folder the MCP server may read and write; default: the current directory), and for any other model `--api-url <url>` and `--api-format <openai|anthropic|lmstudio>`. The CLI and the MCP server read the file; environment variables still win over it (`LLM_API_URL`, `LLM_MODEL`, `LLM_API_FORMAT`, `LLM_API_KEY`, `LLM_ALLOW_LOCAL`, `ALLOWED_LOCALE_DIRS`).
+
 ### Translation
 
 ```bash

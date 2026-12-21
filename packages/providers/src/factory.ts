@@ -6,6 +6,7 @@
  */
 
 import { ProviderRegistry } from "./registry.js";
+import { resolveProviderEnv } from "./config.js";
 import { LLMProvider } from "./providers/llm.js";
 import { DeepLProvider } from "./providers/deepl.js";
 import { LibreTranslateProvider } from "./providers/libre-translate.js";
@@ -32,42 +33,46 @@ function parseLLMApiFormat(value: string | undefined): "openai" | "anthropic" | 
 
 /**
  * Create a ProviderRegistry with all available providers.
- * Providers are registered based on environment variables.
+ *
+ * Providers are registered from the environment. With no `env` passed, the
+ * environment is process.env over the `dialectos configure` file
+ * (resolveProviderEnv); an explicit env object is used as given.
  */
 export function createProviderRegistry(
-  env: ProviderFactoryEnv = process.env as ProviderFactoryEnv,
+  env: ProviderFactoryEnv | undefined = undefined,
   useCache = false
 ): ProviderRegistry {
   const registry = new ProviderRegistry(5, 60000, useCache);
+  const resolvedEnv: ProviderFactoryEnv = env === undefined ? resolveProviderEnv() : env;
 
-  const llmEndpoint = env.LLM_API_URL || env.LLM_ENDPOINT || env.LM_STUDIO_URL;
-  const llmModel = env.LLM_MODEL;
-  if ((llmEndpoint || env.LLM_API_FORMAT === "lmstudio") && llmModel) {
+  const llmEndpoint = resolvedEnv.LLM_API_URL || resolvedEnv.LLM_ENDPOINT || resolvedEnv.LM_STUDIO_URL;
+  const llmModel = resolvedEnv.LLM_MODEL;
+  if ((llmEndpoint || resolvedEnv.LLM_API_FORMAT === "lmstudio") && llmModel) {
     registry.register(
       new LLMProvider({
         endpoint: llmEndpoint,
         model: llmModel,
-        apiFormat: parseLLMApiFormat(env.LLM_API_FORMAT),
-        apiKey: env.LLM_API_KEY,
-        allowLocal: env.LLM_API_FORMAT === "lmstudio" || env.LLM_ALLOW_LOCAL === "1",
+        apiFormat: parseLLMApiFormat(resolvedEnv.LLM_API_FORMAT),
+        apiKey: resolvedEnv.LLM_API_KEY,
+        allowLocal: resolvedEnv.LLM_API_FORMAT === "lmstudio" || resolvedEnv.LLM_ALLOW_LOCAL === "1",
       })
     );
   }
 
-  const deeplKey = env.DEEPL_AUTH_KEY;
+  const deeplKey = resolvedEnv.DEEPL_AUTH_KEY;
   if (deeplKey) {
     registry.register(new DeepLProvider(deeplKey));
   }
 
-  const libreUrl = env.LIBRETRANSLATE_URL;
+  const libreUrl = resolvedEnv.LIBRETRANSLATE_URL;
   if (libreUrl) {
     registry.register(new LibreTranslateProvider({ endpoint: libreUrl }));
   }
 
-  const enableMyMemory = env.ENABLE_MYMEMORY === "1";
+  const enableMyMemory = resolvedEnv.ENABLE_MYMEMORY === "1";
   if (enableMyMemory) {
-    const myMemoryLimit = parseInt(env.MYMEMORY_RATE_LIMIT || "", 10);
-    const myMemoryWindow = parseInt(env.MYMEMORY_RATE_WINDOW_MS || "", 10);
+    const myMemoryLimit = parseInt(resolvedEnv.MYMEMORY_RATE_LIMIT || "", 10);
+    const myMemoryWindow = parseInt(resolvedEnv.MYMEMORY_RATE_WINDOW_MS || "", 10);
     registry.register(
       new MyMemoryProvider({
         maxRequests: myMemoryLimit > 0 ? myMemoryLimit : 60,

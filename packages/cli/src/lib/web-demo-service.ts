@@ -71,8 +71,8 @@ export function getWebDemoProviderStatus(
     message: semanticProviders.length > 0
       ? `Semantic providers ready: ${semanticProviders.join(", ")}`
       : providers.length > 0
-        ? `Configured providers are not semantic enough for the full-app demo: ${providers.join(", ")}. Start an LLM provider with LLM_API_URL + LLM_MODEL.`
-        : "No provider configured. Start a local OpenAI-compatible model or set LLM_API_URL + LLM_MODEL.",
+        ? `Configured providers are not semantic enough for the full-app demo: ${providers.join(", ")}. Run \`dialectos configure\` to name an LLM model.`
+        : "No provider configured. Run `dialectos configure` to name a model.",
   };
 }
 

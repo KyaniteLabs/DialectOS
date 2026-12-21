@@ -6,6 +6,8 @@ DialectOS helps AI agents and localization teams translate, validate, and certif
 
 Distribution: v0.3.2 MCP and CLI installs use GitHub Release tarballs that bundle the unpublished `@dialectos/*` workspace packages. There is no npm package: `GET https://registry.npmjs.org/dialectos` returns 404, and the scoped Kyanite Labs name is likewise unpublished.
 
+Setup: `dialectos configure` asks once (default model `glm-4.5-air`) and writes its own config file, `~/.config/dialectos/config.json`; the CLI and the MCP server read it, and environment variables still override it.
+
 ## Use cases
 - Spanish dialect translation for AI agents
 - i18n locale validation

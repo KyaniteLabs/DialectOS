@@ -81,11 +81,11 @@ export function sanitizeConsoleOutput(message: string): string {
 const ERROR_HINTS: Array<{ pattern: RegExp; hint: string }> = [
   {
     pattern: /No provider configured|No translation providers|Provider not available/i,
-    hint: "\n  → Set LLM_API_URL and LLM_MODEL in your .env file, or run with a local model.\n    See .env.example for all options.",
+    hint: "\n  → Run `dialectos configure` to write your config file (model, API key, locale folder).\n    CI can set LLM_API_URL, LLM_MODEL, LLM_API_FORMAT and LLM_API_KEY instead.",
   },
   {
     pattern: /LLM_API_URL|LLM_MODEL|api key|api_key|authorization/i,
-    hint: "\n  → Check your .env file has LLM_API_URL, LLM_MODEL, and LLM_API_KEY (if required).\n    Copy .env.example to .env and fill in your values.",
+    hint: "\n  → Run `dialectos configure` to set or replace the API key.\n    CI can set LLM_API_URL, LLM_MODEL, LLM_API_FORMAT and LLM_API_KEY instead.",
   },
   {
     pattern: /rate limit|too many requests|429/i,
