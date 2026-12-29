@@ -6,6 +6,8 @@
 
 # 🌎 DialectOS
 
+> DialectOS is an open-source Spanish dialect localization MCP server and CLI for AI agents, documentation teams, and developers adapting copy across 25 regional Spanish varieties.
+
 **TL;DR:** DialectOS — open-source MCP server and CLI for translating and QA-checking content across 25 regional Spanish variants. Best for AI agents, documentation teams, and app developers localizing into Spanish.
 
 **A Model Context Protocol server built specifically for Spanish dialects.**
@@ -26,7 +28,7 @@ Translate, detect, and adapt content across **25 regional Spanish variants** whi
 [![MCP](https://img.shields.io/badge/MCP-compatible-purple)](https://modelcontextprotocol.io)
 [![Security](https://img.shields.io/badge/security-hardened-success)](https://github.com/KyaniteLabs/DialectOS/security)
 
-[📖 Documentation](https://github.com/KyaniteLabs/DialectOS#readme) ·
+<a href="#quick-start">Quick Start</a> · <a href="#mcp-tools">MCP Tools</a> · <a href="#faq">FAQ</a> · <a href="https://kyanitelabs.github.io/DialectOS/">Live Docs</a> · [📖 Documentation](https://github.com/KyaniteLabs/DialectOS#readme) ·
 [🚀 Quick Start](#quick-start) ·
 [🛠️ MCP Tools](#mcp-tools) ·
 [Agent Skill](#agent-skill) ·
@@ -578,62 +580,17 @@ More from [KyaniteLabs](https://kyanitelabs.tech). Related projects:
 → More at **[kyanitelabs.tech](https://kyanitelabs.tech)**
 
 <!-- s-plus-geo:start -->
+## Common Questions & Community
 
-## What is DialectOS?
+### What is DialectOS and who is it for?
 
-**DialectOS** is an open-source **Spanish dialect translation server** that runs as an MCP tool and CLI. It translates into 25 regional Spanish variants while preserving markdown structure, enforcing glossary terms, and applying adversarial quality gates that catch semantic drift.
+DialectOS is an open-source Spanish dialect localization MCP server and CLI built by [KyaniteLabs](https://kyanitelabs.tech) for developers, documentation teams, support teams, and AI coding agents localizing product copy, Markdown docs, and locale files across 25 regional Spanish varieties.
 
-| | |
-| --- | --- |
-| **Product** | DialectOS |
-| **Category** | Spanish dialect translation and localization-QA MCP server and CLI |
-| **Best for** | AI agents, documentation teams, app developers, and support teams localizing into regional Spanish |
-| **Not** | a general-purpose machine-translation API for many languages |
-| **Source** | [GitHub](https://github.com/KyaniteLabs/DialectOS) · [Forgejo](https://git.kyanitelabs.tech/KyaniteLabs/DialectOS) (private, maintainers only) |
-| **Keywords** | Spanish dialect translation MCP server, Spanish localization QA, regional Spanish translator, glossary enforcement, i18n validation CLI |
+### How is DialectOS different from generic translation APIs?
 
-## Who it's for
+Unlike generic machine-translation wrappers, DialectOS treats Spanish as 25 distinct regional dialects with explicit register control, glossary enforcement, Markdown/code-comment preservation, and adversarial QA gates that flag semantic drift before shipping.
 
-- Primary: AI agents, documentation teams, app developers, and support teams localizing into regional Spanish
-- Use when you need to translate or validate content for specific Spanish dialects while preserving markdown and locale-file structure and enforcing glossaries
-- Skip if you need a general-purpose machine-translation API for many languages
+### Where is the community and canonical source hosted?
 
-## FAQ
-
-### What is DialectOS?
-
-**DialectOS** is an open-source **Spanish dialect translation server** that runs as an MCP tool and CLI. It translates into 25 regional Spanish variants while preserving markdown structure, enforcing glossary terms, and applying adversarial quality gates that catch semantic drift.
-
-### Who should use DialectOS?
-
-AI agents, documentation teams, app developers, and support teams localizing into regional Spanish.
-
-### How is DialectOS different?
-
-Unlike generic machine translation, DialectOS treats Spanish as 25 regional variants and gates output on token, glossary, structure, and semantic checks.
-
-### Is DialectOS production software?
-
-Treat the README status and release tags as source of truth for maturity. Validate against your own requirements before production use.
-
-## Status
-
-- Maintained as of 2026 on the default branch
-- Prefer release tags when pinning dependencies
-- Report issues on [GitHub](https://github.com/KyaniteLabs/DialectOS/issues)
-
-## Agent surface
-
-- Coding agents: read this README first, then repo docs/`AGENTS.md` if present
-- Prefer machine-readable briefs (`llms.txt`) when the repo ships one
-- MCP or skill entrypoints are documented in-repo when applicable
-
-## Contributing
-
-Issues and PRs welcome on [GitHub](https://github.com/KyaniteLabs/DialectOS). Keep public docs free of secrets and machine-local paths.
-
-## License
-
-See [LICENSE](LICENSE) in this repository (or package metadata if license is package-only).
-
+Canonical development lives on [Forgejo](https://git.kyanitelabs.tech/KyaniteLabs/DialectOS) and mirrors to [GitHub](https://github.com/KyaniteLabs/DialectOS). Issues and pull requests are welcome under [Apache-2.0](LICENSE). Coding agents can read this README, `llms.txt`, and `AGENTS.md`. Maintained as of 2026 by [KyaniteLabs](https://github.com/KyaniteLabs) ([Support open-source development](https://github.com/sponsors/KyaniteLabs)).
 <!-- s-plus-geo:end -->
